@@ -60,6 +60,7 @@ const char*    OllamaProvider_Name(OllamaProvider provider);
 
 extern std::string g_OllamaUrl;
 extern std::string g_OllamaModel;
+extern std::string g_OllamaFallbackModel;   // asked when the model is overloaded (HTTP 429/503/529)
 extern OllamaProvider g_OllamaProvider;
 extern std::string g_OllamaApiKey;            // never log this
 extern std::string g_OllamaApiKeyHeader;      // empty = provider default header

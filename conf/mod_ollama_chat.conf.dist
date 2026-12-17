@@ -148,6 +148,19 @@ OllamaChat.VerifyCertificates = -1
 #     Default:     llama3.2:1b
 OllamaChat.Model = llama3.2:1b
 
+# OllamaChat.FallbackModel
+#     Description: A second model on the same service, with the same key,
+#                  asked when OllamaChat.Model is overloaded (HTTP 429, 503 or
+#                  529). The same request goes straight to it instead of
+#                  waiting and retrying the busy model. Useful with hosted
+#                  free tiers, for example Google AI Studio:
+#                    OllamaChat.Model         = gemma-4-26b-a4b-it
+#                    OllamaChat.FallbackModel = gemma-4-31b-it
+#                  Empty: no fallback, the busy model is retried after a short
+#                  wait (OllamaChat.RateLimitRetries).
+#     Default:     ""
+OllamaChat.FallbackModel = ""
+
 # OllamaChat.NumPredict
 #     Description: Maximum number of tokens to generate in Ollama responses.
 #     0 = unlimited. Only set if you want a hard cap.

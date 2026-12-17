@@ -42,6 +42,7 @@ namespace
     std::atomic<bool> g_samplingLogged{ false };
     std::atomic<bool> g_authFailureLogged{ false };
     std::atomic<bool> g_rateLimitLogged{ false };
+    std::atomic<bool> g_fallbackLogged{ false };
 
     // 429 is the universal "slow down"; 503 is a busy upstream; 529 is
     // Anthropic's "overloaded". All are worth one short wait and a retry.
@@ -603,6 +604,7 @@ void OllamaConfig_Publish()
     OllamaEndpointSettings next;
     next.url              = g_OllamaUrl;
     next.model            = g_OllamaModel;
+    next.fallbackModel    = g_OllamaFallbackModel;
     next.systemPrompt     = g_OllamaSystemPrompt;
     next.stop             = g_OllamaStop;
     next.seed             = g_OllamaSeed;
@@ -722,12 +724,14 @@ OllamaApiResult QueryOllama(const std::string& prompt, OllamaRequestKind kind,
     // One attempt plus bounded back-off on rate limiting. The sleep happens on
     // this worker thread, which is what the bounded pool and queue cap are
     // for: a throttled provider slows replies down instead of losing them.
+    // With a fallback model the overloaded one gets no back-off: the fallback answers sooner than a wait would.
+    bool backoff = cfg.fallbackModel.empty() || cfg.fallbackModel == cfg.model;
     auto performWithBackoff = [&](OllamaThinkRequest& req, uint32_t budget)
     {
         OllamaApiResult r = PerformOnce(cfg, prompt, req, budget, context);
 
         for (uint32_t attempt = 0;
-             attempt < g_RateLimitRetries && !r.ok && IsRateLimited(r.status);
+             backoff && attempt < g_RateLimitRetries && !r.ok && IsRateLimited(r.status);
              ++attempt)
         {
             uint32_t wait = r.retryAfterSeconds > 0
@@ -816,6 +820,21 @@ OllamaApiResult QueryOllama(const std::string& prompt, OllamaRequestKind kind,
         OllamaCapability_NoteThinkRejected();
         think  = OllamaThinkRequest{};
         result = PerformOnce(cfg, prompt, think, 0, context);
+    }
+
+    // The model is overloaded: the same request goes to the fallback model (same provider, same key).
+    if (!result.ok && IsRateLimited(result.status) && !backoff)
+    {
+        if (!g_fallbackLogged.exchange(true))
+            LOG_INFO("module.ollamachat",
+                     "[Ollama Chat] Model '{}' is overloaded (HTTP {}); asking the fallback model '{}' instead. "
+                     "Further switches are logged at debug level only.", cfg.model, result.status, cfg.fallbackModel);
+        else if (g_DebugEnabled)
+            LOG_INFO("module.ollamachat", "[Ollama Chat] HTTP {} from '{}'; using '{}'.",
+                     result.status, cfg.model, cfg.fallbackModel);
+        cfg.model = cfg.fallbackModel;
+        backoff   = true;
+        result    = perform(think, reserve);
     }
 
     // Self-heal: HTTP 200, reasoning present, answer empty. The model spent

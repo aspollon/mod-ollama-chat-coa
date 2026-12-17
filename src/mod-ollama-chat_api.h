@@ -52,6 +52,7 @@ struct OllamaEndpointSettings
 {
     std::string url;
     std::string model;
+    std::string fallbackModel;   // same provider and key; tried when `model` is overloaded
     std::string systemPrompt;
     std::string stop;
     std::string seed;
