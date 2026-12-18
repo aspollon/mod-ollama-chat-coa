@@ -185,9 +185,16 @@ namespace
                                       uint32_t reasoningReserve)
     {
         nlohmann::json messages = nlohmann::json::array();
-        if (!cfg.systemPrompt.empty())
+        // Gemma on Google's API has no system role: the rules ride at the top of the user turn instead.
+        std::string model = cfg.model;
+        std::transform(model.begin(), model.end(), model.begin(), [](unsigned char c) { return std::tolower(c); });
+        bool noSystemRole = model.find("gemma") != std::string::npos;
+        if (!cfg.systemPrompt.empty() && !noSystemRole)
             messages.push_back({ { "role", "system" }, { "content", SanitizeUTF8(cfg.systemPrompt) } });
-        messages.push_back({ { "role", "user" }, { "content", SanitizeUTF8(prompt) } });
+        std::string user = noSystemRole && !cfg.systemPrompt.empty()
+            ? cfg.systemPrompt + "\n\nFollow the rules above. Reply with the answer only, no notes about the rules.\n\n" + prompt
+            : prompt;
+        messages.push_back({ { "role", "user" }, { "content", SanitizeUTF8(user) } });
 
         nlohmann::json request = {
             { "model",    cfg.model },
