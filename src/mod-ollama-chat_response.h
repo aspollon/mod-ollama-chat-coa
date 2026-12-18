@@ -21,6 +21,10 @@
 // instead of throwing the whole reply away.
 std::string StripThinkTags(const std::string& text);
 
+// Remove what hosted models (Gemma on Google AI Studio especially) add around the answer: "(2 sentences)",
+// "Okay, here is ...", <thought> blocks, and sentences glued together without a space.
+std::string StripModelChatter(const std::string& text);
+
 // Unwrap surrounding quotes only when the ENTIRE reply is wrapped in them.
 std::string UnwrapQuotedReply(const std::string& text);
 

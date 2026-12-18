@@ -4,6 +4,7 @@
 #include "mod-ollama-chat_config.h"
 #include "mod-ollama-chat_dispatch.h"
 #include "mod-ollama-chat_personality.h"
+#include "mod-ollama-chat_response.h"
 #include "mod-ollama-chat_world.h"
 
 #include "CharacterCache.h"
@@ -328,6 +329,7 @@ namespace
                 }
                 for (auto& [code, v] : d.sheet.f)
                 {
+                    v = StripModelChatter(v); // "(2 sentences)" and the like stay out of the sheet
                     while (!v.empty() && (v.back() == ' ' || v.back() == '*'))
                         v.pop_back();
                     v = Cut(v, MaxOf(code));

@@ -133,6 +133,134 @@ std::string StripThinkTags(const std::string& text)
     return Trim(result);
 }
 
+namespace
+{
+    std::string Lower(std::string s)
+    {
+        std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return std::tolower(c); });
+        return s;
+    }
+
+    // a reasoning block in any of the tag names models use
+    std::string StripTagBlocks(std::string s)
+    {
+        static char const* const names[] = { "thought", "thinking", "reasoning", "analysis" };
+        for (char const* n : names)
+        {
+            std::string const open = std::string("<") + n + ">", close = std::string("</") + n + ">";
+            for (;;)
+            {
+                std::string const low = Lower(s);
+                size_t a = low.find(open);
+                if (a == std::string::npos)
+                    break;
+                size_t b = low.find(close, a);
+                s.erase(a, b == std::string::npos ? std::string::npos : b + close.size() - a);
+            }
+            size_t orphan = Lower(s).find(close);
+            if (orphan != std::string::npos)
+                s.erase(0, orphan + close.size());
+        }
+        return s;
+    }
+
+    bool IsCountWord(std::string const& w)
+    {
+        static char const* const words[] = { "one", "two", "three", "four", "five", "six", "a", "single" };
+        if (!w.empty() && std::all_of(w.begin(), w.end(), [](unsigned char c) { return std::isdigit(c); }))
+            return true;
+        for (char const* x : words)
+            if (w == x)
+                return true;
+        return false;
+    }
+
+    // "(2 sentences)", "[two sentences]", "- 2 sentences.", "2 sentences okay": a model ticking off the rules
+    bool IsRuleNote(std::string const& inner)
+    {
+        std::string low = Lower(inner);
+        std::string words;
+        for (char c : low)
+            words += (std::isalnum(static_cast<unsigned char>(c)) || c == ' ') ? c : ' ';
+        std::vector<std::string> w;
+        for (size_t i = 0; i < words.size();)
+        {
+            size_t j = words.find(' ', i);
+            if (j == std::string::npos) j = words.size();
+            if (j > i) w.push_back(words.substr(i, j - i));
+            i = j + 1;
+        }
+        if (w.empty() || w.size() > 6)
+            return false;
+        for (size_t i = 0; i + 1 < w.size(); ++i)
+            if (IsCountWord(w[i]) && (w[i + 1].rfind("sentence", 0) == 0 || w[i + 1].rfind("word", 0) == 0 ||
+                                      w[i + 1].rfind("line", 0) == 0))
+                return true;
+        return w[0] == "word" && w.size() >= 2 && w[1] == "count";
+    }
+}
+
+std::string StripModelChatter(const std::string& text)
+{
+    std::string s = StripTagBlocks(text);
+
+    // bracketed rule notes anywhere
+    for (char const* pair : { "()", "[]" })
+        for (size_t a = 0; (a = s.find(pair[0], a)) != std::string::npos;)
+        {
+            size_t b = s.find(pair[1], a + 1);
+            if (b != std::string::npos && b - a < 48 && IsRuleNote(s.substr(a + 1, b - a - 1)))
+                s.erase(a, b - a + 1);
+            else
+                ++a;
+        }
+
+    // a trailing note after the last sentence: "... gone. 2 sentences okay" / "... gone. - Two sentences."
+    for (int round = 0; round < 2; ++round)
+    {
+        std::string t = Trim(s);
+        size_t cut = t.find_last_of(".!?", t.size() >= 2 ? t.size() - 2 : 0);
+        if (cut != std::string::npos && IsRuleNote(t.substr(cut + 1)))
+            s = t.substr(0, cut + 1);
+    }
+
+    // an opener addressed to the prompt, not to the reader
+    {
+        std::string t = Trim(s);
+        std::string low = Lower(t);
+        static char const* const openers[] = { "okay, here", "ok, here", "sure, here", "here is", "here's", "alright, here" };
+        for (char const* o : openers)
+            if (low.rfind(o, 0) == 0)
+            {
+                size_t colon = t.find(':');
+                if (colon != std::string::npos && colon < 80)
+                    s = t.substr(colon + 1);
+                break;
+            }
+        t = Trim(s);
+        low = Lower(t);
+        for (char const* o : { "okay. ", "okay, ", "ok. ", "sure. ", "sure! ", "alright. " })
+            if (low.rfind(o, 0) == 0 && t.size() > 20)
+            {
+                s = t.substr(std::string(o).size());
+                break;
+            }
+    }
+
+    // sentences glued together: "gone.The" -> "gone. The" (not "3.5" and not "e.g.")
+    std::string out;
+    out.reserve(s.size() + 8);
+    for (size_t i = 0; i < s.size(); ++i)
+    {
+        out += s[i];
+        if ((s[i] == '.' || s[i] == '!' || s[i] == '?') && i + 1 < s.size() && i > 1 &&
+            std::isupper(static_cast<unsigned char>(s[i + 1])) && std::islower(static_cast<unsigned char>(s[i - 1])) &&
+            std::islower(static_cast<unsigned char>(s[i - 2])))
+            out += ' ';
+    }
+    return Trim(out);
+}
+
 std::string UnwrapQuotedReply(const std::string& text)
 {
     std::string s = Trim(text);
@@ -383,6 +511,7 @@ std::string ProcessLlmResponse(const std::string& raw,
     std::string s = raw;
 
     s = StripThinkTags(s);
+    s = StripModelChatter(s);
     if (s.empty())
         return "";
 
