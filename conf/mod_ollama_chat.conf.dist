@@ -161,6 +161,26 @@ OllamaChat.Model = llama3.2:1b
 #     Default:     ""
 OllamaChat.FallbackModel = ""
 
+# OllamaChat.LocalFallback.Url
+# OllamaChat.LocalFallback.Model
+#     Description: The last link of the chain: an Ollama of your own (on this
+#                  PC or in your network), asked when OllamaChat.Model and
+#                  OllamaChat.FallbackModel both fail -- overloaded, no
+#                  connection, timeout. No key is sent. A bare address such as
+#                  http://192.168.1.20:11434 is enough; /api/generate is added.
+#                  Example: Url = http://localhost:11434, Model = llama3.2:3b
+#                  Both empty: no local fallback.
+#     Default:     ""
+OllamaChat.LocalFallback.Url = ""
+OllamaChat.LocalFallback.Model = ""
+
+# OllamaChat.LocalFallback.HoldSeconds
+#     Description: After the hosted models failed, how long every request goes
+#                  straight to the local model before they are tried again.
+#                  Saves each bot the wait for a service that is known to be down.
+#     Default:     120
+OllamaChat.LocalFallback.HoldSeconds = 120
+
 # OllamaChat.NumPredict
 #     Description: Maximum number of tokens to generate in Ollama responses.
 #     0 = unlimited. Only set if you want a hard cap.

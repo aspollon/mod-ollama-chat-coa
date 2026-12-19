@@ -46,6 +46,27 @@ namespace
 
     // 429 is the universal "slow down"; 503 is a busy upstream; 529 is
     // Anthropic's "overloaded". All are worth one short wait and a retry.
+    std::atomic<int64_t> g_localUntilMs{0};   // hosted chain failed recently: go local until then
+    std::atomic<bool>    g_localLogged{false};
+
+    int64_t NowMs()
+    {
+        return std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count();
+    }
+
+    // The operator's own Ollama: native API, no key, no reasoning.
+    void SwitchToLocal(OllamaEndpointSettings& cfg)
+    {
+        cfg.url          = cfg.localUrl;
+        cfg.model        = cfg.localModel;
+        cfg.provider     = OllamaProvider::Ollama;
+        cfg.apiKey.clear();
+        cfg.apiKeyHeader.clear();
+        cfg.verifyCerts  = false;
+        cfg.fallbackModel.clear();
+    }
+
     bool IsRateLimited(int status)
     {
         return status == 429 || status == 503 || status == 529;
@@ -612,6 +633,15 @@ void OllamaConfig_Publish()
     next.url              = g_OllamaUrl;
     next.model            = g_OllamaModel;
     next.fallbackModel    = g_OllamaFallbackModel;
+    next.localUrl         = g_OllamaLocalUrl;
+    next.localModel       = g_OllamaLocalModel;
+    next.localHoldSeconds = g_OllamaLocalHoldSeconds;
+    if (!next.localUrl.empty() && next.localUrl.find("/api/") == std::string::npos)
+    {
+        while (!next.localUrl.empty() && next.localUrl.back() == '/')
+            next.localUrl.pop_back();
+        next.localUrl += "/api/generate";   // a bare http://host:11434 is what people type
+    }
     next.systemPrompt     = g_OllamaSystemPrompt;
     next.stop             = g_OllamaStop;
     next.seed             = g_OllamaSeed;
@@ -640,6 +670,8 @@ void OllamaConfig_Publish()
     g_samplingLogged.store(false);
     g_authFailureLogged.store(false);
     g_rateLimitLogged.store(false);
+    g_localUntilMs.store(0);
+    g_localLogged.store(false);
 
     std::lock_guard<std::mutex> lock(g_settingsMutex);
     g_settings = std::move(next);
@@ -716,14 +748,24 @@ OllamaApiResult QueryOllama(const std::string& prompt, OllamaRequestKind kind,
     if (kind == OllamaRequestKind::Background)
         cfg.systemPrompt.clear();
 
+    const bool haveLocal = !cfg.localUrl.empty() && !cfg.localModel.empty() &&
+                           !(cfg.localUrl == cfg.url && cfg.localModel == cfg.model);
+    bool onLocal = false;
+    if (haveLocal && NowMs() < g_localUntilMs.load())
+    {
+        SwitchToLocal(cfg);   // the hosted models just failed; spare every bot the same wait
+        onLocal = true;
+        context = nullptr;
+    }
+
     // One place decides what the "think" field should be: policy for this
     // request kind, plus everything learned about this model so far.
-    OllamaThinkRequest think = OllamaCapability_ResolveThink(kind);
+    OllamaThinkRequest think = onLocal ? OllamaThinkRequest{} : OllamaCapability_ResolveThink(kind);
 
     // Reasoning tokens come out of the same num_predict budget as the answer.
     // Reserve headroom whenever we expect them -- because reasoning was asked
     // for, or because this model produces it regardless.
-    const bool expectReasoning = think.wanted || OllamaCapability_ReasonsUnconditionally();
+    const bool expectReasoning = !onLocal && (think.wanted || OllamaCapability_ReasonsUnconditionally());
     const uint32_t reserve     = expectReasoning ? g_ReasoningTokenReserve : 0;
 
     // Every attempt goes through here so a refused reasoning level self-heals
@@ -842,6 +884,28 @@ OllamaApiResult QueryOllama(const std::string& prompt, OllamaRequestKind kind,
         cfg.model = cfg.fallbackModel;
         backoff   = true;
         result    = perform(think, reserve);
+    }
+
+    // Nothing hosted answered: the operator's own Ollama takes it, and keeps taking it for a while.
+    if (!result.ok && haveLocal && !onLocal && !(result.status == 400))
+    {
+        const std::string failed = cfg.model;
+        const int status = result.status;
+        SwitchToLocal(cfg);
+        onLocal = true;
+        g_localUntilMs.store(NowMs() + int64_t(cfg.localHoldSeconds) * 1000);
+        if (!g_localLogged.exchange(true))
+            LOG_INFO("module.ollamachat",
+                     "[Ollama Chat] '{}' did not answer ({}); using the local model '{}' at {} for the next {}s. "
+                     "Further switches are logged at debug level only.",
+                     failed, status ? "HTTP " + std::to_string(status) : result.error,
+                     cfg.model, cfg.url, cfg.localHoldSeconds);
+        else if (g_DebugEnabled)
+            LOG_INFO("module.ollamachat", "[Ollama Chat] '{}' failed; local model '{}'.", failed, cfg.model);
+        OllamaThinkRequest none;
+        backoff = true;
+        result  = PerformOnce(cfg, prompt, none, 0, nullptr);
+        think   = none;
     }
 
     // Self-heal: HTTP 200, reasoning present, answer empty. The model spent

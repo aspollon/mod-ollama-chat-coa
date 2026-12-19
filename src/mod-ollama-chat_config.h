@@ -60,6 +60,9 @@ const char*    OllamaProvider_Name(OllamaProvider provider);
 
 extern std::string g_OllamaUrl;
 extern std::string g_OllamaModel;
+extern std::string g_OllamaLocalUrl;            // last resort when the hosted models fail
+extern std::string g_OllamaLocalModel;
+extern uint32_t    g_OllamaLocalHoldSeconds;
 extern std::string g_OllamaFallbackModel;   // asked when the model is overloaded (HTTP 429/503/529)
 extern OllamaProvider g_OllamaProvider;
 extern std::string g_OllamaApiKey;            // never log this

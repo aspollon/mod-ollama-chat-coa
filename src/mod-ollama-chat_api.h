@@ -53,6 +53,9 @@ struct OllamaEndpointSettings
     std::string url;
     std::string model;
     std::string fallbackModel;   // same provider and key; tried when `model` is overloaded
+    std::string localUrl;        // last resort: an Ollama of the operator's own, no key
+    std::string localModel;
+    uint32_t    localHoldSeconds = 120;
     std::string systemPrompt;
     std::string stop;
     std::string seed;
