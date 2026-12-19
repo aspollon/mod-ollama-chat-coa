@@ -58,6 +58,7 @@ namespace
     // The operator's own Ollama: native API, no key, no reasoning.
     void SwitchToLocal(OllamaEndpointSettings& cfg)
     {
+        cfg.timeoutSeconds = 0;
         cfg.url          = cfg.localUrl;
         cfg.model        = cfg.localModel;
         cfg.provider     = OllamaProvider::Ollama;
@@ -575,7 +576,7 @@ namespace
         const nlohmann::json request = BuildRequest(cfg, prompt, think, reasoningReserve, context);
 
         const auto started = std::chrono::steady_clock::now();
-        OllamaHttpResult http = t_httpClient.PostEx(cfg.url, request.dump(), 0,
+        OllamaHttpResult http = t_httpClient.PostEx(cfg.url, request.dump(), int(cfg.timeoutSeconds),
                                                     OllamaBuildRequestHeaders(cfg), cfg.verifyCerts);
         const auto finished = std::chrono::steady_clock::now();
 
@@ -636,6 +637,9 @@ void OllamaConfig_Publish()
     next.localUrl         = g_OllamaLocalUrl;
     next.localModel       = g_OllamaLocalModel;
     next.localHoldSeconds = g_OllamaLocalHoldSeconds;
+    next.hostedTimeoutSeconds = g_OllamaLocalHostedTimeout;
+    if (!next.localUrl.empty() && next.localUrl.find("://") == std::string::npos)
+        next.localUrl = "http://" + next.localUrl;   // "127.0.0.1:11434" is what people type
     if (!next.localUrl.empty() && next.localUrl.find("/api/") == std::string::npos)
     {
         while (!next.localUrl.empty() && next.localUrl.back() == '/')
@@ -751,6 +755,8 @@ OllamaApiResult QueryOllama(const std::string& prompt, OllamaRequestKind kind,
     const bool haveLocal = !cfg.localUrl.empty() && !cfg.localModel.empty() &&
                            !(cfg.localUrl == cfg.url && cfg.localModel == cfg.model);
     bool onLocal = false;
+    if (haveLocal && cfg.hostedTimeoutSeconds > 0)   // a slow hosted model hands over instead of keeping the bots mute
+        cfg.timeoutSeconds = kind == OllamaRequestKind::Background ? cfg.hostedTimeoutSeconds * 2 : cfg.hostedTimeoutSeconds;
     if (haveLocal && NowMs() < g_localUntilMs.load())
     {
         SwitchToLocal(cfg);   // the hosted models just failed; spare every bot the same wait
@@ -892,6 +898,7 @@ OllamaApiResult QueryOllama(const std::string& prompt, OllamaRequestKind kind,
         const std::string failed = cfg.model;
         const int status = result.status;
         SwitchToLocal(cfg);
+        cfg.timeoutSeconds = 0;
         onLocal = true;
         g_localUntilMs.store(NowMs() + int64_t(cfg.localHoldSeconds) * 1000);
         if (!g_localLogged.exchange(true))

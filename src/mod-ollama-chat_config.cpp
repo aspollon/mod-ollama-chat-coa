@@ -57,6 +57,7 @@ std::string g_OllamaFallbackModel;
 std::string g_OllamaLocalUrl;
 std::string g_OllamaLocalModel;
 uint32_t    g_OllamaLocalHoldSeconds = 120;
+uint32_t    g_OllamaLocalHostedTimeout = 15;
 OllamaProvider g_OllamaProvider = OllamaProvider::Ollama;
 std::string g_OllamaApiKey;
 std::string g_OllamaApiKeyHeader;
@@ -552,6 +553,7 @@ void LoadOllamaChatConfig()
     g_OllamaLocalUrl                  = sConfigMgr->GetOption<std::string>("OllamaChat.LocalFallback.Url", "");
     g_OllamaLocalModel                = sConfigMgr->GetOption<std::string>("OllamaChat.LocalFallback.Model", "");
     g_OllamaLocalHoldSeconds          = sConfigMgr->GetOption<uint32_t>("OllamaChat.LocalFallback.HoldSeconds", 120);
+    g_OllamaLocalHostedTimeout        = sConfigMgr->GetOption<uint32_t>("OllamaChat.LocalFallback.WaitSeconds", 15);
     g_OllamaProvider                  = OllamaProvider_Parse(sConfigMgr->GetOption<std::string>("OllamaChat.Provider", "ollama"));
     g_OllamaApiKey                    = TrimApiKey(sConfigMgr->GetOption<std::string>("OllamaChat.ApiKey", ""));
     g_OllamaApiKeyHeader              = sConfigMgr->GetOption<std::string>("OllamaChat.ApiKeyHeader", "");

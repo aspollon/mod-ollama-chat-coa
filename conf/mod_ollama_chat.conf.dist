@@ -166,8 +166,8 @@ OllamaChat.FallbackModel = ""
 #     Description: The last link of the chain: an Ollama of your own (on this
 #                  PC or in your network), asked when OllamaChat.Model and
 #                  OllamaChat.FallbackModel both fail -- overloaded, no
-#                  connection, timeout. No key is sent. A bare address such as
-#                  http://192.168.1.20:11434 is enough; /api/generate is added.
+#                  connection, or slower than LocalFallback.WaitSeconds. No key is sent. A bare address such as
+#                  192.168.1.20:11434 is enough; http:// and /api/generate are added.
 #                  Example: Url = http://localhost:11434, Model = llama3.2:3b
 #                  Both empty: no local fallback.
 #     Default:     ""
@@ -180,6 +180,13 @@ OllamaChat.LocalFallback.Model = ""
 #                  Saves each bot the wait for a service that is known to be down.
 #     Default:     120
 OllamaChat.LocalFallback.HoldSeconds = 120
+
+# OllamaChat.LocalFallback.WaitSeconds
+#     Description: With a local fallback set, how long a hosted model may take to answer before the local model
+#                  answers instead (roleplay sheets get twice as long). A hosted service that is slow rather than
+#                  down never fails on its own, so without this limit the bots would wait for it. 0: no limit.
+#     Default:     15
+OllamaChat.LocalFallback.WaitSeconds = 15
 
 # OllamaChat.NumPredict
 #     Description: Maximum number of tokens to generate in Ollama responses.

@@ -204,6 +204,23 @@ std::string StripModelChatter(const std::string& text)
 {
     std::string s = StripTagBlocks(text);
 
+    // Gemma ticks its rules off after the answer: "... undead. - OK. Check constraints: No game mechanics? Yes."
+    {
+        std::string low = Lower(s);
+        for (char const* tail : { "check constraints", "constraint check", "checking constraints", "self-check", "check the rules" })
+        {
+            size_t at = low.find(tail);
+            if (at != std::string::npos)
+            {
+                s.erase(at);
+                low.erase(at);
+            }
+        }
+        for (char const* tick : { " - OK.", " - Ok.", " - ok.", " -OK.", " - OK", " – OK." })
+            for (size_t at; (at = s.find(tick)) != std::string::npos;)
+                s.erase(at, std::string(tick).size());
+    }
+
     // bracketed rule notes anywhere
     for (char const* pair : { "()", "[]" })
         for (size_t a = 0; (a = s.find(pair[0], a)) != std::string::npos;)

@@ -56,6 +56,8 @@ struct OllamaEndpointSettings
     std::string localUrl;        // last resort: an Ollama of the operator's own, no key
     std::string localModel;
     uint32_t    localHoldSeconds = 120;
+    uint32_t    hostedTimeoutSeconds = 15;   // with a local fallback: how long a hosted model may take
+    uint32_t    timeoutSeconds = 0;          // this request's HTTP timeout; 0 = the client's default
     std::string systemPrompt;
     std::string stop;
     std::string seed;
