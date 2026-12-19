@@ -1,4 +1,5 @@
 #include "mod-ollama-chat_bonds.h"
+#include "mod-ollama-chat_api.h"
 #include "CoaChatBridge.h"
 #include "mod-ollama-chat_coa.h"
 #include "mod-ollama-chat_config.h"
@@ -104,4 +105,13 @@ void Bond_RegisterBridge()
         return;
     registered = true;
     CoaChatBridge::Voice() = Voice;
+    CoaChatBridge::Generator() = [](std::string const& prompt, uint32_t maxTokens,
+                                    std::function<void(bool, std::string const&)> done)
+    {
+        return OllamaDispatch_SubmitJob([prompt, maxTokens, done = std::move(done)]()
+        {
+            OllamaApiResult r = QueryOllama(prompt, OllamaRequestKind::Background, maxTokens);
+            done(r.ok && !r.text.empty(), r.text);
+        });
+    };
 }

@@ -5,7 +5,7 @@
  * needs another: each function below is an inline function with a static inside, so the modules that are built
  * share one of each, and a module that is not there simply leaves its part empty. Keep the copies identical.
  *
- * World thread only: register at startup, call from the world thread.
+ * World thread only: register at startup, call from the world thread (Generate's callback is the one exception).
  */
 
 #ifndef COA_CHAT_BRIDGE_H
@@ -103,6 +103,24 @@ namespace CoaChatBridge
         ExperienceFn& fn = Experience();
         if (fn)
             fn(bot, with, what, importance, bond);
+    }
+
+    // Plain text from the language model for another module: a quest, a summary. No persona and no chat rules
+    // around it. `done` runs on a worker thread: hand the result to the world thread before touching any Player.
+    // False when there is no model or its queue is full; then `done` is never called.
+    using GenerateFn = std::function<bool(std::string const& prompt, uint32_t maxTokens,
+                                          std::function<void(bool ok, std::string const& text)> done)>;
+    inline GenerateFn& Generator()
+    {
+        static GenerateFn fn;
+        return fn;
+    }
+
+    inline bool Generate(std::string const& prompt, uint32_t maxTokens,
+                         std::function<void(bool ok, std::string const& text)> done)
+    {
+        GenerateFn& fn = Generator();
+        return fn && fn(prompt, maxTokens, std::move(done));
     }
 }
 

@@ -190,7 +190,7 @@ namespace
         // Gemma tends to echo the line it answers or tick off the rules: one closing reminder in the user turn
         std::string model = cfg.model;
         std::transform(model.begin(), model.end(), model.begin(), [](unsigned char c) { return std::tolower(c); });
-        std::string user = model.find("gemma") != std::string::npos
+        std::string user = model.find("gemma") != std::string::npos && !cfg.systemPrompt.empty()
             ? prompt + "\n\n(Answer in your own words as your character. Do not repeat or quote the message above, "
                        "and add no notes about these instructions.)"
             : prompt;
