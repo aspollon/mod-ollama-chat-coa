@@ -185,14 +185,14 @@ namespace
                                       uint32_t reasoningReserve)
     {
         nlohmann::json messages = nlohmann::json::array();
-        // Gemma on Google's API has no system role: the rules ride at the top of the user turn instead.
+        if (!cfg.systemPrompt.empty())
+            messages.push_back({ { "role", "system" }, { "content", SanitizeUTF8(cfg.systemPrompt) } });
+        // Gemma tends to echo the line it answers or tick off the rules: one closing reminder in the user turn
         std::string model = cfg.model;
         std::transform(model.begin(), model.end(), model.begin(), [](unsigned char c) { return std::tolower(c); });
-        bool noSystemRole = model.find("gemma") != std::string::npos;
-        if (!cfg.systemPrompt.empty() && !noSystemRole)
-            messages.push_back({ { "role", "system" }, { "content", SanitizeUTF8(cfg.systemPrompt) } });
-        std::string user = noSystemRole && !cfg.systemPrompt.empty()
-            ? cfg.systemPrompt + "\n\nFollow the rules above. Reply with the answer only, no notes about the rules.\n\n" + prompt
+        std::string user = model.find("gemma") != std::string::npos
+            ? prompt + "\n\n(Answer in your own words as your character. Do not repeat or quote the message above, "
+                       "and add no notes about these instructions.)"
             : prompt;
         messages.push_back({ { "role", "user" }, { "content", SanitizeUTF8(user) } });
 
