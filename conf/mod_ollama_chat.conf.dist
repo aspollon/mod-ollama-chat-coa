@@ -149,13 +149,15 @@ OllamaChat.VerifyCertificates = -1
 OllamaChat.Model = llama3.2:1b
 
 # OllamaChat.FallbackModel
-#     Description: A second model on the same service, with the same key,
-#                  asked when OllamaChat.Model is overloaded (HTTP 429, 503 or
-#                  529). The same request goes straight to it instead of
-#                  waiting and retrying the busy model. Useful with hosted
-#                  free tiers, for example Google AI Studio:
+#     Description: More models on the same service, with the same key, asked in
+#                  turn when OllamaChat.Model does not answer: overloaded
+#                  (HTTP 429, 503 or 529), any other error but a rejected key
+#                  (a model name the service does not know is skipped), no
+#                  connection, or slower than LocalFallback.WaitSeconds. Separate several with
+#                  commas; the first that answers wins. Useful with hosted free
+#                  tiers, for example Google AI Studio:
 #                    OllamaChat.Model         = gemma-4-26b-a4b-it
-#                    OllamaChat.FallbackModel = gemma-4-31b-it
+#                    OllamaChat.FallbackModel = gemma-4-31b-it, gemini-3.5-flash-lite, gemini-3.1-flash-lite
 #                  Empty: no fallback, the busy model is retried after a short
 #                  wait (OllamaChat.RateLimitRetries).
 #     Default:     ""
@@ -165,7 +167,7 @@ OllamaChat.FallbackModel = ""
 # OllamaChat.LocalFallback.Model
 #     Description: The last link of the chain: an Ollama of your own (on this
 #                  PC or in your network), asked when OllamaChat.Model and
-#                  OllamaChat.FallbackModel both fail -- overloaded, no
+#                  every OllamaChat.FallbackModel fail -- overloaded, no
 #                  connection, or slower than LocalFallback.WaitSeconds. No key is sent. A bare address such as
 #                  192.168.1.20:11434 is enough; http:// and /api/generate are added.
 #                  Example: Url = http://localhost:11434, Model = llama3.2:3b

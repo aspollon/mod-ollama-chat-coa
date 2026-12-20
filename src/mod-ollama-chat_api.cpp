@@ -780,7 +780,7 @@ OllamaApiResult QueryOllama(const std::string& prompt, OllamaRequestKind kind,
     // this worker thread, which is what the bounded pool and queue cap are
     // for: a throttled provider slows replies down instead of losing them.
     // With a fallback model the overloaded one gets no back-off: the fallback answers sooner than a wait would.
-    bool backoff = cfg.fallbackModel.empty() || cfg.fallbackModel == cfg.model;
+    bool backoff = cfg.fallbackModel.find_first_not_of(" ,\"") == std::string::npos || cfg.fallbackModel == cfg.model;
     auto performWithBackoff = [&](OllamaThinkRequest& req, uint32_t budget)
     {
         OllamaApiResult r = PerformOnce(cfg, prompt, req, budget, context);
@@ -877,18 +877,30 @@ OllamaApiResult QueryOllama(const std::string& prompt, OllamaRequestKind kind,
         result = PerformOnce(cfg, prompt, think, 0, context);
     }
 
-    // The model is overloaded: the same request goes to the fallback model (same provider, same key).
-    if (!result.ok && IsRateLimited(result.status) && !backoff)
+    // Overloaded, broken off, too slow or unknown: the fallback models (same provider, same key) take it in turn.
+    std::vector<std::string> fallbacks;
     {
+        std::stringstream list(cfg.fallbackModel);
+        for (std::string m; std::getline(list, m, ',');)
+        {
+            m.erase(0, m.find_first_not_of(" \t\""));
+            m.erase(m.find_last_not_of(" \t\"") + 1);
+            if (!m.empty() && m != cfg.model)
+                fallbacks.push_back(m);
+        }
+    }
+    for (size_t i = 0; i < fallbacks.size() && !result.ok &&
+                       result.status != 401 && result.status != 403; ++i)   // a bad key fails every model alike
+    {
+        std::string why = result.status ? "HTTP " + std::to_string(result.status) : result.error;
         if (!g_fallbackLogged.exchange(true))
             LOG_INFO("module.ollamachat",
-                     "[Ollama Chat] Model '{}' is overloaded (HTTP {}); asking the fallback model '{}' instead. "
-                     "Further switches are logged at debug level only.", cfg.model, result.status, cfg.fallbackModel);
+                     "[Ollama Chat] Model '{}' did not answer ({}); asking the fallback model '{}' instead. "
+                     "Further switches are logged at debug level only.", cfg.model, why, fallbacks[i]);
         else if (g_DebugEnabled)
-            LOG_INFO("module.ollamachat", "[Ollama Chat] HTTP {} from '{}'; using '{}'.",
-                     result.status, cfg.model, cfg.fallbackModel);
-        cfg.model = cfg.fallbackModel;
-        backoff   = true;
+            LOG_INFO("module.ollamachat", "[Ollama Chat] '{}' did not answer ({}); using '{}'.", cfg.model, why, fallbacks[i]);
+        cfg.model = fallbacks[i];
+        backoff   = i + 1 == fallbacks.size();   // only the last one waits out a rate limit
         result    = perform(think, reserve);
     }
 
