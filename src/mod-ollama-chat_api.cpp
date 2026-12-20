@@ -10,6 +10,7 @@
 #include <atomic>
 #include <cctype>
 #include <chrono>
+#include <set>
 #include <nlohmann/json.hpp>
 #include <mutex>
 #include <sstream>
@@ -332,12 +333,27 @@ namespace
                                 uint32_t reasoningReserve,
                                 const std::vector<int>* context)
     {
+        nlohmann::json request;
         switch (cfg.provider)
         {
-            case OllamaProvider::OpenAI:    return BuildOpenAIRequest(cfg, prompt, think, reasoningReserve);
-            case OllamaProvider::Anthropic: return BuildAnthropicRequest(cfg, prompt, think, reasoningReserve);
-            default:                        return BuildOllamaRequest(cfg, prompt, think, reasoningReserve, context);
+            case OllamaProvider::OpenAI:    request = BuildOpenAIRequest(cfg, prompt, think, reasoningReserve); break;
+            case OllamaProvider::Anthropic: request = BuildAnthropicRequest(cfg, prompt, think, reasoningReserve); break;
+            default:                        request = BuildOllamaRequest(cfg, prompt, think, reasoningReserve, context); break;
         }
+        // a schema makes the service hold the answer to its fields, so even a small model cannot drop one
+        if (!cfg.jsonSchema.empty() && cfg.provider != OllamaProvider::Anthropic)
+        {
+            nlohmann::json schema = nlohmann::json::parse(cfg.jsonSchema, nullptr, false);
+            if (!schema.is_discarded())
+            {
+                if (cfg.provider == OllamaProvider::OpenAI)
+                    request["response_format"] = { { "type", "json_schema" },
+                                                   { "json_schema", { { "name", "answer" }, { "schema", schema } } } };
+                else
+                    request["format"] = schema;
+            }
+        }
+        return request;
     }
 
     // Pull a human-readable message out of an error body. Ollama sends
@@ -732,8 +748,20 @@ OllamaHttpHeaders OllamaBuildRequestHeaders(const OllamaEndpointSettings& cfg)
     return headers;
 }
 
+namespace
+{
+    // models that refused a schema (Gemma on Google's service does): asked for plain text from then on
+    std::mutex            g_noSchemaLock;
+    std::set<std::string> g_noSchema;
+    bool RefusesSchema(std::string const& model)
+    {
+        std::lock_guard<std::mutex> lock(g_noSchemaLock);
+        return g_noSchema.count(model) != 0;
+    }
+}
+
 OllamaApiResult QueryOllama(const std::string& prompt, OllamaRequestKind kind,
-                            uint32_t maxTokens, const std::vector<int>* context)
+                            uint32_t maxTokens, const std::vector<int>* context, const std::string* jsonSchema)
 {
     OllamaApiResult result;
 
@@ -751,6 +779,8 @@ OllamaApiResult QueryOllama(const std::string& prompt, OllamaRequestKind kind,
     // prompt would only get in their way.
     if (kind == OllamaRequestKind::Background)
         cfg.systemPrompt.clear();
+    if (jsonSchema)
+        cfg.jsonSchema = *jsonSchema;
 
     const bool haveLocal = !cfg.localUrl.empty() && !cfg.localModel.empty() &&
                            !(cfg.localUrl == cfg.url && cfg.localModel == cfg.model);
@@ -783,7 +813,21 @@ OllamaApiResult QueryOllama(const std::string& prompt, OllamaRequestKind kind,
     bool backoff = cfg.fallbackModel.find_first_not_of(" ,\"") == std::string::npos || cfg.fallbackModel == cfg.model;
     auto performWithBackoff = [&](OllamaThinkRequest& req, uint32_t budget)
     {
+        std::string const schema = cfg.jsonSchema;
+        if (!schema.empty() && RefusesSchema(cfg.model))
+            cfg.jsonSchema.clear();
         OllamaApiResult r = PerformOnce(cfg, prompt, req, budget, context);
+        if (!r.ok && r.status == 400 && !cfg.jsonSchema.empty())
+        {
+            {
+                std::lock_guard<std::mutex> lock(g_noSchemaLock);
+                g_noSchema.insert(cfg.model);
+            }
+            LOG_INFO("module.ollamachat", "[Ollama Chat] '{}' takes no answer schema; it gets the fields as plain text.", cfg.model);
+            cfg.jsonSchema.clear();
+            r = PerformOnce(cfg, prompt, req, budget, context);
+        }
+        cfg.jsonSchema = schema;   // the next model in the chain may take it
 
         for (uint32_t attempt = 0;
              backoff && attempt < g_RateLimitRetries && !r.ok && IsRateLimited(r.status);

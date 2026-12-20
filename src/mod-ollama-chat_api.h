@@ -62,6 +62,7 @@ struct OllamaEndpointSettings
     std::string stop;
     std::string seed;
     std::string keepAlive;   // Ollama keep_alive ("30m", "-1"); empty = Ollama's default
+    std::string jsonSchema;  // a JSON schema the answer must follow; empty = free text
 
     // Wire format for `url`, and the credential it needs. The key is carried
     // here (not read from g_OllamaApiKey) for the same reason as everything
@@ -115,7 +116,8 @@ OllamaHttpHeaders OllamaBuildRequestHeaders(const OllamaEndpointSettings& cfg);
 // Blocking. Call from a worker thread, never from the world thread.
 OllamaApiResult QueryOllama(const std::string& prompt, OllamaRequestKind kind,
                             uint32_t maxTokens = 0,
-                            const std::vector<int>* context = nullptr);
+                            const std::vector<int>* context = nullptr,
+                            const std::string* jsonSchema = nullptr);
 
 // Bumped by OllamaConfig_Publish. A context belongs to the model, URL and
 // system prompt it was produced with, so the cache refuses older entries.
