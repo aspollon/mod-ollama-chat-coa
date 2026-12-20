@@ -817,13 +817,17 @@ OllamaApiResult QueryOllama(const std::string& prompt, OllamaRequestKind kind,
         if (!schema.empty() && RefusesSchema(cfg.model))
             cfg.jsonSchema.clear();
         OllamaApiResult r = PerformOnce(cfg, prompt, req, budget, context);
-        if (!r.ok && r.status == 400 && !cfg.jsonSchema.empty())
+        // refused, or "accepted" and garbled (Gemma on Google's service mixes its thought tokens into held answers)
+        bool garbled = r.ok && !cfg.jsonSchema.empty() &&
+                       !nlohmann::json::accept(r.text.substr(r.text.find('{') == std::string::npos ? 0 : r.text.find('{')));
+        if (((!r.ok && r.status == 400) || garbled) && !cfg.jsonSchema.empty())
         {
             {
                 std::lock_guard<std::mutex> lock(g_noSchemaLock);
                 g_noSchema.insert(cfg.model);
             }
-            LOG_INFO("module.ollamachat", "[Ollama Chat] '{}' takes no answer schema; it gets the fields as plain text.", cfg.model);
+            LOG_INFO("module.ollamachat", "[Ollama Chat] '{}' {} an answer schema; it gets the fields as plain text from now on.",
+                     cfg.model, garbled ? "garbles" : "takes no");
             cfg.jsonSchema.clear();
             r = PerformOnce(cfg, prompt, req, budget, context);
         }
