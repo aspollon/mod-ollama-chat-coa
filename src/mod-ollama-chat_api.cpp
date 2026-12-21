@@ -2,6 +2,7 @@
 #include "mod-ollama-chat_capability.h"
 #include "mod-ollama-chat_config.h"
 #include "mod-ollama-chat_httpclient.h"
+#include "mod-ollama-chat_response.h"
 #include "mod-ollama-chat-utilities.h"
 
 #include "Log.h"
@@ -998,6 +999,18 @@ OllamaApiResult QueryOllama(const std::string& prompt, OllamaRequestKind kind,
     // Still nothing but reasoning. Say so plainly -- this used to surface only
     // as "produced nothing usable after cleanup", which points at the wrong
     // part of the pipeline entirely.
+    // reasoning a model writes into the answer itself (<think>, <thought>...) is never said aloud, whoever asked
+    if (result.ok && result.text.find('<') != std::string::npos)
+    {
+        std::string const kept = StripThinkTags(result.text);
+        if (kept.size() != result.text.size())
+        {
+            if (result.thinking.empty())
+                result.thinking = result.text;
+            result.text = kept;
+        }
+    }
+
     if (result.ok && result.text.empty() && !result.thinking.empty())
     {
         LOG_ERROR("module.ollamachat",

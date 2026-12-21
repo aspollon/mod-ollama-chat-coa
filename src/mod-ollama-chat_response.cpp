@@ -100,35 +100,37 @@ namespace
 
 std::string StripThinkTags(const std::string& text)
 {
-    static const std::string openTag  = "<think>";
-    static const std::string closeTag = "</think>";
+    // models name their reasoning differently: <think> (Qwen, DeepSeek), <thought> (Gemma), <thinking>, <reasoning>
+    static const char* const tags[] = { "think", "thought", "thinking", "reasoning" };
 
     std::string result = text;
-
-    // Repeatedly remove complete blocks.
-    for (;;)
+    for (const char* tag : tags)
     {
-        size_t open = result.find(openTag);
-        if (open == std::string::npos)
-            break;
+        const std::string openTag = std::string("<") + tag + ">";
+        const std::string closeTag = std::string("</") + tag + ">";
 
-        size_t close = result.find(closeTag, open);
-        if (close == std::string::npos)
+        for (;;)
         {
-            // Unclosed block: the model was cut off mid-reasoning. Keep the
-            // prefix rather than discarding the whole reply, which is what the
-            // old code did.
-            result.erase(open);
-            break;
+            size_t open = result.find(openTag);
+            if (open == std::string::npos)
+                break;
+
+            size_t close = result.find(closeTag, open);
+            if (close == std::string::npos)
+            {
+                // Unclosed block: the model was cut off mid-reasoning; keep what came before it.
+                result.erase(open);
+                break;
+            }
+
+            result.erase(open, (close + closeTag.size()) - open);
         }
 
-        result.erase(open, (close + closeTag.size()) - open);
+        // A stray closing tag with no opener means reasoning leaked in ahead of it.
+        size_t orphan = result.find(closeTag);
+        if (orphan != std::string::npos)
+            result.erase(0, orphan + closeTag.size());
     }
-
-    // A stray closing tag with no opener means reasoning leaked in ahead of it.
-    size_t orphan = result.find(closeTag);
-    if (orphan != std::string::npos)
-        result.erase(0, orphan + closeTag.size());
 
     return Trim(result);
 }

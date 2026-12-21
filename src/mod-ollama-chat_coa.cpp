@@ -1,4 +1,5 @@
 #include "mod-ollama-chat_coa.h"
+#include "mod-ollama-chat_response.h"
 
 #include "DBCStores.h"
 #include "SharedDefines.h"
@@ -1259,11 +1260,7 @@ namespace
 std::string Coa_TakeActionEmote(std::string& reply, const std::string& botName)
 {
     // A reasoning block from a thinking model is never an action.
-    for (size_t open; (open = reply.find("<think>")) != std::string::npos;)
-    {
-        size_t close = reply.find("</think>", open);
-        reply.erase(open, close == std::string::npos ? std::string::npos : close + 8 - open);
-    }
+    reply = StripThinkTags(reply);
 
     // "/em/crossing arms, leaning back, I'm doin' fine, mon": a model that took the word "/em" from an older prompt
     // writes the command into the quotes. The leading -ing and body clauses become *the action*, the rest is speech.
