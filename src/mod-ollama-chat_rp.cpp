@@ -6,6 +6,7 @@
 #include "mod-ollama-chat_personality.h"
 #include "mod-ollama-chat_response.h"
 #include "mod-ollama-chat_world.h"
+#include "CoaChatBridge.h"
 
 #include "CharacterCache.h"
 #include "Chat.h"
@@ -477,6 +478,22 @@ namespace
 
 void Rp_LoadConfig()
 {
+    CoaChatBridge::Sheeter() = [](Player* p)
+    {
+        auto it = g_sheets.find(p->GetGUID().GetRawValue());
+        if (it == g_sheets.end() || it->second.bot)
+            return std::string();
+        auto& f = it->second.f;
+        std::string about;
+        if (!f["NA"].empty()) about += " Calls themselves " + Short(f["NA"], 40) + ".";
+        if (!f["TI"].empty()) about += " Known as: " + Short(f["TI"], 80) + ".";
+        if (!f["AG"].empty()) about += " Age: " + Short(f["AG"], 40) + ".";
+        if (!f["HO"].empty()) about += " From: " + Short(f["HO"], 80) + ".";
+        if (!f["PE"].empty()) about += " Manner: " + Short(f["PE"], 200);
+        if (!f["HI"].empty()) about += " Their past: " + Short(f["HI"], 500);
+        if (!f["CU"].empty()) about += " Right now: " + Short(f["CU"], 150);
+        return about;
+    };
     g_enable   = sConfigMgr->GetOption<bool>("OllamaChat.RP.Enable", true);
     g_pregen   = sConfigMgr->GetOption<bool>("OllamaChat.RP.Pregenerate", false);
     g_range    = sConfigMgr->GetOption<float>("OllamaChat.RP.PregenerateRange", 40.0f);
