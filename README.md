@@ -476,6 +476,20 @@ Note that `OllamaChat.Snapshot.IncludeSpells` now defaults to **0**. Listing
 every off-cooldown spell a bot knew put dozens of lines of the most quotable
 text in the prompt, which is why bots talked about their spellbook so much.
 
+## The world's memory, rumours and creatures that talk
+
+The world remembers real players in short sentences - tasks done, rare and great foes slain, conversations with bots
+and creatures (summed up once they are over). Prompts get only the few that fit the moment: what the speaker went
+through with the player itself, what is told where it stands, what matches the words. Word travels with time: a deed is
+known around its place at once and further out later, a great one across the land, so a guard two zones away may have
+heard of you.
+
+Target a friendly humanoid creature - a guard, a merchant, a farmer - and say something: it answers, as itself and with
+what it knows of you. Now and then one speaks first to a player passing by. A conversation may end in a request for help;
+with [mod-personal-journey](https://github.com/aspollon/mod-personal-journey) and the journey on, that becomes a task
+from that creature. Conversations also become lines in the Personal Journey's journal. Settings: `OllamaChat.Memory.*`,
+`OllamaChat.NpcTalk.*`.
+
 ## Roleplay Mode
 
 Off by default. Turn on with `OllamaChat.Roleplay.Enable`.

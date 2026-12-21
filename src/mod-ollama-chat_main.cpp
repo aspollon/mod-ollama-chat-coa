@@ -6,6 +6,7 @@
 #include "mod-ollama-chat_expression.h"
 #include "mod-ollama-chat_rag.h"
 #include "mod-ollama-chat_rp.h"
+#include "mod-ollama-chat_memory.h"
 #include "Log.h"
 
 void Addmod_ollama_chat_coaScripts()
@@ -39,4 +40,7 @@ void Addmod_ollama_chat_coaScripts()
 
     // Roleplay sheets for the AFKRoleplay add-on.
     new OllamaRpChat();
+
+    // The world's memory, rumours, and creatures that talk.
+    AddOllamaMemoryScripts();
 }

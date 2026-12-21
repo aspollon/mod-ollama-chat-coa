@@ -10,6 +10,7 @@
 #include "mod-ollama-chat_world.h"
 #include "mod-ollama-chat_coa.h"
 #include "mod-ollama-chat_presence.h"
+#include "mod-ollama-chat_memory.h"
 
 #include "CellImpl.h"
 #include "Channel.h"
@@ -900,6 +901,9 @@ namespace
         {
             AppendBotConversation(c.request.botGuid, c.request.targetGuid,
                                   c.request.originMessage, remembered);
+            Player* withWhom = ObjectAccessor::FindConnectedPlayer(ObjectGuid(c.request.targetGuid));
+            if (OllamaIsRealPlayer(withWhom))
+                Memory_NoteExchange(withWhom, bot, c.request.originMessage, remembered);
         }
 
         if (g_DebugEnabled)

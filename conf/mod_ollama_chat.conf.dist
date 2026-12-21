@@ -2033,3 +2033,85 @@ OllamaChat.RP.SheetFirstWaitSeconds = 45
 #     Description: The language bots' sheets are written in, for example "German". Empty: English.
 #     Default:     ""
 OllamaChat.RP.Language = ""
+
+###################################################################################################
+# THE WORLD'S MEMORY, RUMOURS AND CREATURES THAT TALK (Conquest of Azeroth)
+#
+# The world remembers real players in short sentences: tasks done, rare and great foes slain, conversations with
+# bots and creatures (summed up when they end). A prompt never gets all of it: the few that fit the moment are
+# chosen - what the speaker went through with the player itself first, then what is told where it stands, then what
+# matches the words. Word travels: a deed is known around its place at once and further out with time, a big one
+# across the land. Conversations also go to the Personal Journey's journal.
+###################################################################################################
+
+# OllamaChat.Memory.Enable
+#     Description: The world's memory on. Off: nothing is remembered and no prompt gets any of it.
+#     Default:     1
+OllamaChat.Memory.Enable = 1
+
+# OllamaChat.Memory.PerPlayer
+#     Description: Things kept per player; beyond it the least worth (small and old) are forgotten. Small things
+#                  older than two months are forgotten at startup anyway.
+#     Default:     300
+OllamaChat.Memory.PerPlayer = 300
+
+# OllamaChat.Memory.PromptFacts
+#     Description: At most this many remembered things in one prompt.
+#     Default:     5
+OllamaChat.Memory.PromptFacts = 5
+
+# OllamaChat.Memory.RumorSpeed
+#     Description: Yards a word of a middling deed travels in an hour; bigger deeds faster and further (a world boss
+#                  is known everywhere within two days), small ones never leave the village.
+#     Default:     800
+OllamaChat.Memory.RumorSpeed = 800
+
+# OllamaChat.Memory.Conversations
+#     Description: A conversation with a bot or a creature becomes a memory once it is over (one short request to the
+#                  model), and a line in the player's journal.
+#     Default:     1
+OllamaChat.Memory.Conversations = 1
+
+# OllamaChat.Memory.ConversationIdle
+#     Description: Seconds of silence after which a conversation counts as over.
+#     Default:     120
+OllamaChat.Memory.ConversationIdle = 120
+
+# OllamaChat.NpcTalk.Enable
+#     Description: A real player who targets a friendly humanoid creature (a guard, a merchant, a farmer ...) and
+#                  says something gets an answer from it, with what it knows of him. The bots leave such a line be.
+#     Default:     1
+OllamaChat.NpcTalk.Enable = 1
+
+# OllamaChat.NpcTalk.Range
+#     Description: How close the creature must be, in yards.
+#     Default:     20
+OllamaChat.NpcTalk.Range = 20
+
+# OllamaChat.NpcTalk.MaxTokens
+#     Description: The longest answer of a creature.
+#     Default:     220
+OllamaChat.NpcTalk.MaxTokens = 220
+
+# OllamaChat.NpcTalk.Approach
+#     Description: Now and then a creature speaks first to a player passing close by: a greeting, what it is doing,
+#                  or what it heard of him. Only when the model is not busy with what people asked.
+#     Default:     1
+OllamaChat.NpcTalk.Approach = 1
+
+# OllamaChat.NpcTalk.ApproachChance
+#     Description: Percent per minute that a creature near a player speaks first.
+#     Default:     15
+OllamaChat.NpcTalk.ApproachChance = 15
+
+# OllamaChat.NpcTalk.ApproachCooldown
+#     Description: Seconds before a creature speaks first to the same player again (any creature; the same one waits
+#                  an hour).
+#     Default:     600
+OllamaChat.NpcTalk.ApproachCooldown = 600
+
+# OllamaChat.NpcTalk.TaskChance
+#     Description: Percent of a creature's answers in which it may ask the player for help, if the talk leads there.
+#                  With mod-personal-journey and the journey on, such a request becomes a task from that creature.
+#     Default:     25
+OllamaChat.NpcTalk.TaskChance = 25

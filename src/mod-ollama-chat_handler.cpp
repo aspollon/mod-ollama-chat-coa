@@ -33,6 +33,7 @@
 #include <ctime>
 #include "DatabaseEnv.h"
 #include "mod-ollama-chat_handler.h"
+#include "mod-ollama-chat_memory.h"
 #include "mod-ollama-chat_rp.h"
 #include "mod-ollama-chat_api.h"
 #include "mod-ollama-chat_personality.h"
@@ -1258,6 +1259,10 @@ void PlayerBotChatHandler::ProcessChat(Player* player, uint32_t /*type*/, uint32
     PlayerbotAI* senderAI = PlayerbotsMgr::instance().GetPlayerbotAI(player);
     bool senderIsBot = (senderAI && senderAI->IsBotAI());
 
+    // A friendly creature in the player's target takes a said line itself; the bots leave it be.
+    if (!senderIsBot && (sourceLocal == SRC_SAY_LOCAL || sourceLocal == SRC_YELL_LOCAL) && Npc_TryTalk(player, msg))
+        return;
+
     // A goodbye ends the conversation once the bot has answered it; until then the bot stays (Conquest of Azeroth).
     if (!senderIsBot)
         Presence_NoteMessage(player, msg);
@@ -2169,6 +2174,13 @@ std::string OllamaDescribeSituation(Player* bot, Player* player)
     std::string out = persona.empty() ? "Right now: " : persona + " Right now: ";
     for (size_t i = 0; i < parts.size(); ++i)
         out += (i ? " " : "") + parts[i];
+    // what the bot has been through with the person, and what is told of them here
+    if (player && player != bot)
+    {
+        const std::string mem = Memory_Section(bot, player, "");
+        if (!mem.empty())
+            out += "\n" + mem;
+    }
     return out;
 }
 
