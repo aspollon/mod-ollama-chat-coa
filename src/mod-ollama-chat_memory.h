@@ -15,6 +15,10 @@ void Memory_NoteExchange(Player* player, Player* bot, std::string const& said, s
 // What `listener` knows of `about` for a prompt (its own dealings, what is told where it stands), "" when nothing.
 std::string Memory_Section(Player* listener, Player* about, std::string const& said);
 
+// Now and then (OllamaChat.Memory.RumorChatter) one thing told of a real player that has reached `listener`, for a
+// bot's idle talk; "" most of the time. World thread.
+std::string Memory_Rumour(Player* listener);
+
 void AddOllamaMemoryScripts();
 
 #endif

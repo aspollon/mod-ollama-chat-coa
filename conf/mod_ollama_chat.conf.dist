@@ -2115,3 +2115,10 @@ OllamaChat.NpcTalk.ApproachCooldown = 600
 #                  With mod-personal-journey and the journey on, such a request becomes a task from that creature.
 #     Default:     25
 OllamaChat.NpcTalk.TaskChance = 25
+
+# OllamaChat.Memory.RumorChatter
+#     Description: Percent of a bot's idle lines that pass on something told of a real player - a deed whose word has
+#                  reached where the bot stands ("I heard Chris slew Mor'Ladim ..."). Bots that speak to a player first
+#                  also bring up what they heard of them.
+#     Default:     15
+OllamaChat.Memory.RumorChatter = 15

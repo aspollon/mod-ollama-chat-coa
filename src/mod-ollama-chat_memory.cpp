@@ -63,6 +63,7 @@ namespace
         uint32 taskChance = 25;          // percent of conversations in which a creature may ask for help
         bool summaries = true;           // conversations become memories and journal lines
         uint32 summaryIdle = 120;        // seconds of silence that end a conversation
+        uint32 rumorChatter = 15;        // percent of a bot's idle lines that pass on a rumour
     } g_mc;
 
     struct Fact
@@ -688,6 +689,7 @@ namespace
             g_mc.approachChance = sConfigMgr->GetOption<uint32>("OllamaChat.NpcTalk.ApproachChance", 15);
             g_mc.approachCooldown = sConfigMgr->GetOption<uint32>("OllamaChat.NpcTalk.ApproachCooldown", 600);
             g_mc.taskChance = sConfigMgr->GetOption<uint32>("OllamaChat.NpcTalk.TaskChance", 25);
+            g_mc.rumorChatter = sConfigMgr->GetOption<uint32>("OllamaChat.Memory.RumorChatter", 15);
         }
 
         void OnStartup() override
@@ -779,6 +781,33 @@ std::string Memory_Section(Player* listener, Player* about, std::string const& s
     std::string mem = RecallFor(about->GetGUID().GetCounter(), listener, "b" + std::to_string(listener->GetGUID().GetCounter()), said,
                                 g_mc.promptFacts);
     return mem.empty() ? "" : "What you know of " + std::string(about->GetName()) + ":\n" + mem;
+}
+
+std::string Memory_Rumour(Player* listener)
+{
+    if (!g_mc.enabled || !listener || !g_mc.rumorChatter || urand(1, 100) > g_mc.rumorChatter)
+        return "";
+    time_t now = GameTime::GetGameTime().count();
+    std::vector<std::pair<float, Fact const*>> told;
+    for (auto const& [who, facts] : g_facts)
+    {
+        if (who == listener->GetGUID().GetCounter())
+            continue;
+        for (Fact const& f : facts)
+        {
+            if (f.importance < 3 || now - f.at > 14 * 86400)
+                continue;
+            float d = f.map == listener->GetMapId() ? std::hypot(f.x - listener->GetPositionX(), f.y - listener->GetPositionY()) : 1e9f;
+            if (d > Reach(f, now) && !(f.importance >= 9 && now - f.at >= 2 * 86400))
+                continue;
+            told.emplace_back(float(f.importance) - float(now - f.at) / 86400.0f * 0.5f, &f);
+        }
+    }
+    if (told.empty())
+        return "";
+    std::sort(told.begin(), told.end(), [](auto const& a, auto const& b) { return a.first > b.first; });
+    size_t pick = urand(0, std::min<size_t>(told.size(), 4) - 1);   // among the most talked of
+    return told[pick].second->text;
 }
 
 void AddOllamaMemoryScripts()

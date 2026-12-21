@@ -1,4 +1,5 @@
 #include "mod-ollama-chat_random.h"
+#include "mod-ollama-chat_memory.h"
 #include "mod-ollama-chat_voice.h"
 #include "mod-ollama-chat_rp.h"
 #include "mod-ollama-chat_coa.h"
@@ -203,7 +204,7 @@ namespace
         prompt += Roleplay_BuildVoicePrompt(bot);
         prompt += " Speak to " + std::string(person->GetName()) + " first, by name, the way someone in your situation "
                   "would: a question, a request for help, a warning, an offer, a remark about what you are doing or "
-                  "about them. If you know them, take up what you know. One or two short sentences; if you do "
+                  "about them. If you know them or heard of them, take up what you know - what you only heard, as something you heard. One or two short sentences; if you do "
                   "something while speaking, put it first between asterisks, in the third person, without your name.";
         return prompt;
     }
@@ -265,6 +266,10 @@ namespace
         }
 
         prompt += " " + OllamaDescribeSituation(bot, nullptr);
+        // now and then the talk of the land: what a real adventurer did, as far as word of it has come here
+        const std::string rumour = Memory_Rumour(bot);
+        if (!rumour.empty())
+            prompt += " Lately you heard this said: " + rumour + " Talk about that this time, as gossip you heard, naming them.";
         prompt += Lore_BuildSection(bot, nullptr, environmentInfo);
         prompt += Roleplay_BuildVoicePrompt(bot);
         prompt += Expression_BuildGesturePrompt();
