@@ -290,6 +290,8 @@ extern bool        g_RoleplayFactionAttitude;
 extern bool        g_RoleplayBlockMetaTerms;
 extern std::string g_RoleplayMetaTermList;
 extern bool        g_RoleplayCrossFactionGibberish;
+extern int         g_UnderstandAll;
+bool OllamaUnderstandAll();
 extern std::vector<std::string> g_RoleplayPromptVariations;
 extern std::vector<std::string> g_RoleplayQuestionVariations;
 

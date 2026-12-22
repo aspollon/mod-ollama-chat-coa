@@ -9,6 +9,8 @@ local L = de and {
   busy = "Die Sprach-KI ist gerade ausgelastet. Versuch es gleich noch einmal.", asking = "Frage den Bogen ab ...",
   saved = "Dein Bogen ist gespeichert. Bots, die mit dir sprechen, kennen ihn jetzt.", edit = "Mein Rollenspielbogen",
   help = "/rp (Ziel) | /rp edit | /rp <Name>", nothing = "Du hast noch keinen Bogen. /rp edit legt ihn an.",
+  smart = "SmartGen", smartTip = "Die KI schreibt einen Vorschlag. Was du selbst eingetragen hast, bleibt. Noch einmal klicken: neuer Vorschlag.",
+  proposal = "Der Vorschlag ist da. Ändere, was du willst, und speichere.",
 } or {
   NA = "Name", TI = "Title", AG = "Age", HO = "Home", AP = "Looks", PE = "Manner", HI = "History", CU = "Right now",
   mine = "My sheet", save = "Save", cancel = "Cancel", writing = "Being written ... (this can take a minute)",
@@ -16,6 +18,8 @@ local L = de and {
   busy = "The language model is busy. Try again in a moment.", asking = "Asking for the sheet ...",
   saved = "Your sheet is saved. Bots who talk to you know it now.", edit = "My roleplay sheet",
   help = "/rp (target) | /rp edit | /rp <name>", nothing = "You have no sheet yet. /rp edit makes one.",
+  smart = "SmartGen", smartTip = "The AI writes a draft. What you wrote yourself stays. Click again for a new draft.",
+  proposal = "The draft is here. Change what you like and save.",
 }
 local FIELDS = { "NA", "TI", "AG", "HO", "AP", "PE", "HI", "CU" }
 local MAX = { NA = 40, TI = 80, AG = 40, HO = 80, AP = 1200, PE = 1200, HI = 3000, CU = 300 }
@@ -181,12 +185,52 @@ saveBtn:SetScript("OnClick", function()
   edit:Hide(); say(L.saved)
   if viewName == me() then open(me()) end
 end)
+-- SmartGen: fields the player wrote stay; empty ones and the last draft's are filled anew
+local drafted = {}
+local smartBtn = CreateFrame("Button", nil, edit, "UIPanelButtonTemplate")
+size(smartBtn, 120, 22); smartBtn:SetPoint("BOTTOMLEFT", 22, 18); smartBtn:SetText(L.smart)
+smartBtn:SetScript("OnEnter", function(self)
+  GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(L.smartTip, 1, 1, 1, 1, true); GameTooltip:Show()
+end)
+smartBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+local function smartGen(context)
+  local hints = {}
+  for _, code in ipairs({ "TI", "HO", "AG" }) do
+    local v = boxes[code]:GetText() or ""
+    if v ~= "" and v ~= drafted[code] then hints[#hints + 1] = L[code] .. ": " .. v end
+  end
+  context = context or (FreebornDB and FreebornDB.context) or ""
+  if #hints > 0 then context = context .. (context ~= "" and "; " or "") .. "keep to what they wrote: " .. table.concat(hints, ", ") end
+  send("gen\t" .. encode(cut(context, 190)))
+  say(L.writing)
+end
+smartBtn:SetScript("OnClick", function() smartGen() end)
+local function takeProposal(f)
+  for code, v in pairs(f) do
+    local box = boxes[code]
+    if box and code ~= "NA" and v ~= "" then
+      local cur = box:GetText() or ""
+      if cur == "" or cur == drafted[code] then box:SetText(v); drafted[code] = v end
+    end
+  end
+  if (boxes.NA:GetText() or "") == "" then boxes.NA:SetText(me()) end
+  edit:Show(); say(L.proposal)
+end
+
 local function openEdit()
   local s = AFKRoleplayDB.sheet or {}
   for _, code in ipairs(FIELDS) do boxes[code]:SetText(s[code] or "") end
   edit:Show()
 end
 mineBtn:SetScript("OnClick", openEdit)
+
+-- the sheet written at character creation (Freeborn's login screen); SmartGen fills what was left empty
+function AFKRP_TakeSheet(sheet, smart, context)
+  openEdit()
+  for code, v in pairs(sheet or {}) do if boxes[code] and v ~= "" then boxes[code]:SetText(v) end end
+  if (boxes.NA:GetText() or "") == "" then boxes.NA:SetText(me()) end
+  if smart then smartGen(context) end
+end
 
 -- ---------------------------------------------------------------- buttons, tooltip, messages
 local targetBtn = CreateFrame("Button", "AFKRP_TargetButton", TargetFrame, "UIPanelButtonTemplate")
@@ -227,6 +271,8 @@ local function onMessage(msg)
     local name, state = strsplit("\t", rest, 2)
     sheets[name] = sheets[name] or { f = {} }
     sheets[name].state = state
+    if state == "proposal" and name == me() then takeProposal(sheets[name].f); return end
+    if name == me() and edit:IsShown() and (state == "failed" or state == "busy") then say(L[state]) end
     if state == "done" or state == "bot" then titles[name] = sheets[name].f.TI or "" end
     if name == viewName then refresh() end
   elseif cmd == "t" then

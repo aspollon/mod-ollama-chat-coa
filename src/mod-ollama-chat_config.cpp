@@ -4,6 +4,7 @@
 #include "mod-ollama-chat_handler.h"
 #include "mod-ollama-chat_rag.h"
 #include "Config.h"
+#include "World.h"
 #include "Log.h"
 #include "mod-ollama-chat_api.h"
 #include "mod-ollama-chat_capability.h"
@@ -236,6 +237,13 @@ bool        g_RoleplayFactionAttitude      = true;
 bool        g_RoleplayBlockMetaTerms       = true;
 std::string g_RoleplayMetaTermList;
 bool        g_RoleplayCrossFactionGibberish = true;
+int         g_UnderstandAll = 2;
+
+// 2 follows the realm: where players of both sides read each other, bots speak so everyone reads them too
+bool OllamaUnderstandAll()
+{
+    return g_UnderstandAll == 1 || (g_UnderstandAll == 2 && sWorld->getBoolConfig(CONFIG_ALLOW_TWO_SIDE_INTERACTION_CHAT));
+}
 std::vector<std::string> g_RoleplayPromptVariations;
 std::vector<std::string> g_RoleplayQuestionVariations;
 
@@ -788,6 +796,7 @@ void LoadOllamaChatConfig()
     g_RoleplayMetaTermList            = sConfigMgr->GetOption<std::string>("OllamaChat.Roleplay.MetaTermList",
         "dps|nerf|proc|patch|server|realm|respec|mmo|npc|toon|irl|lfg|afk|noob|meta|aggro|dot|hot|aoe|wipe|hitbox|hotfix|expansion");
     g_RoleplayCrossFactionGibberish   = sConfigMgr->GetOption<bool>("OllamaChat.Roleplay.CrossFactionGibberish", true);
+    g_UnderstandAll                   = sConfigMgr->GetOption<int>("OllamaChat.UnderstandAll", 2);
 
     // --- Embodiment ------------------------------------------------------
     g_EnableBotFacing                 = sConfigMgr->GetOption<bool>("OllamaChat.EnableBotFacing", true);

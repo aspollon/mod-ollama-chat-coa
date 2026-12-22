@@ -657,6 +657,11 @@ namespace
                 if (g_DisableForSayYell || !AnyoneInRange(bot, g_YellDistance))
                     return false;
                 Voice_Label(bot, nullptr, VOICE_YELL, c.text);
+                if (OllamaUnderstandAll())
+                {
+                    bot->Yell(c.text, LANG_UNIVERSAL);
+                    return true;
+                }
                 return botAI->Yell(c.text);
 
             case SRC_WHISPER_LOCAL:
@@ -665,6 +670,11 @@ namespace
                 if (!target)
                     return false;
                 Voice_Label(bot, target, VOICE_WHISPER, c.text);
+                if (OllamaUnderstandAll())
+                {
+                    bot->Whisper(c.text, LANG_UNIVERSAL, target);
+                    return true;
+                }
                 return botAI->Whisper(c.text, target->GetName());
             }
 
@@ -673,6 +683,11 @@ namespace
                 if (g_DisableForSayYell || !AnyoneInRange(bot, g_SayDistance))
                     return false;
                 Voice_Label(bot, nullptr, VOICE_SAY, c.text);
+                if (OllamaUnderstandAll())
+                {
+                    bot->Say(c.text, LANG_UNIVERSAL);
+                    return true;
+                }
                 return botAI->Say(c.text);
         }
     }

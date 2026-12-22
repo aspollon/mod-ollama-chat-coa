@@ -278,7 +278,7 @@ std::string Roleplay_DescribeHealth(uint32_t current, uint32_t max)
 
 bool Roleplay_IsLanguageBarrier(Player* speaker, Player* listener)
 {
-    if (!g_RoleplayEnable || !g_RoleplayCrossFactionGibberish)
+    if (!g_RoleplayEnable || !g_RoleplayCrossFactionGibberish || OllamaUnderstandAll())
         return false;
     if (!speaker || !listener)
         return false;

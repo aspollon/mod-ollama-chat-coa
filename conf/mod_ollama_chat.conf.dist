@@ -1615,6 +1615,17 @@ OllamaChat.Roleplay.MetaTermList = "dps|nerf|proc|patch|server|realm|respec|mmo|
 #        Default: 1
 OllamaChat.Roleplay.CrossFactionGibberish = 1
 
+#    OllamaChat.UnderstandAll
+#        Whether the language model's lines from bots can be read by every
+#        player, whatever their side.
+#        0 - bots speak their side's tongue (Common or Orcish), as in the game.
+#        1 - bots speak so that everyone understands them, and answer across
+#            the sides (CrossFactionGibberish is then ignored).
+#        2 - like the realm: 1 when AllowTwoSide.Interaction.Chat is on in
+#            worldserver.conf (Freeborn turns it on), else 0.
+#        Default: 2
+OllamaChat.UnderstandAll = 2
+
 #    OllamaChat.Roleplay.PromptVariations
 #    OllamaChat.Roleplay.QuestionVariations
 #        In-character replacements for RandomChatterPromptVariations and

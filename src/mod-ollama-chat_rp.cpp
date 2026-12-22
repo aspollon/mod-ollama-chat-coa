@@ -60,7 +60,7 @@ namespace
     bool g_loaded = false;
     uint32_t g_tick = 0, g_flush = 0, g_hourTimer = 0, g_madeThisHour = 0;
 
-    struct Done { uint64_t guid; bool ok; Sheet sheet; };
+    struct Done { uint64_t guid; bool ok; Sheet sheet; bool proposal = false; };
     struct After { uint64_t deadline; std::function<void()> fn; };
     std::unordered_map<uint64_t, std::vector<After>> g_after;            // bot -> answers waiting for its sheet
 
@@ -134,7 +134,7 @@ namespace
         to->SendDirectMessage(&data);
     }
 
-    void SendSheet(Player* to, std::string const& name, Sheet const& sheet)
+    void SendSheet(Player* to, std::string const& name, Sheet const& sheet, char const* state = nullptr)
     {
         for (auto const& [code, max] : FIELDS)
         {
@@ -148,7 +148,7 @@ namespace
                 Send(to, "f\t" + name + "\t" + code + "\t" + std::to_string(seq++) + "\t" + (text.empty() ? "1" : "0") + "\t" + chunk);
             } while (!text.empty());
         }
-        Send(to, "s\t" + name + "\t" + (sheet.bot ? "bot" : "done"));
+        Send(to, "s\t" + name + "\t" + (state ? state : sheet.bot ? "bot" : "done"));
     }
 
     void Save(uint64_t guid)
@@ -239,7 +239,8 @@ namespace
     }
 
     // The language model writes a bot's sheet once, from who the bot already is.
-    void Request(Player* bot, uint64_t asker)
+    // proposal: SmartGen for a player's own sheet; the draft goes back to them to edit and is not kept here
+    void Request(Player* bot, uint64_t asker, std::string const& context = std::string(), bool proposal = false)
     {
         uint64_t const guid = bot->GetGUID().GetRawValue();
         if (asker)
@@ -247,12 +248,13 @@ namespace
         if (g_pending.count(guid))
             return;
 
-        std::string const personality = GetPersonalityPromptAddition(GetBotPersonality(bot));
+        std::string const personality = proposal ? std::string() : GetPersonalityPromptAddition(GetBotPersonality(bot));
+        std::string const standing = !context.empty() ? context :
+            std::string("of the ") + (bot->GetTeamId() == TEAM_ALLIANCE ? "Alliance" : "Horde");
         std::string prompt =
             "Write a short roleplay character sheet for " + bot->GetName() + ", a " +
             (bot->getGender() == GENDER_FEMALE ? "female " : "male ") + Coa_RaceName(bot->getRace()) + " " +
-            ClassName(bot->getClass()) + " of the " + (bot->GetTeamId() == TEAM_ALLIANCE ? "Alliance" : "Horde") +
-            " in the world of Warcraft, in the time of the war against the Lich King. ";
+            ClassName(bot->getClass()) + ", " + standing + ", in the world of Warcraft, in the time of the war against the Lich King. ";
         if (!personality.empty())
             prompt += "Their temperament: " + personality + " ";
         prompt += "Invent a believable life that fits their people, their calling and their temperament. Nothing about game "
@@ -269,9 +271,9 @@ namespace
 
         g_pending.insert(guid);
         g_pendingSince[guid] = g_clock;
-        bool const queued = OllamaDispatch_SubmitJob([guid, prompt]()
+        bool const queued = OllamaDispatch_SubmitJob([guid, prompt, proposal]()
         {
-            Done d{ guid, false, {} };
+            Done d{ guid, false, {}, proposal };
             // Whatever happens in here, the world thread hears back; a lost answer used to stop all writing ahead.
             try
             {
@@ -344,7 +346,7 @@ namespace
             {
                 d.ok = false;
             }
-            d.sheet.bot = true;
+            d.sheet.bot = !proposal;
             std::lock_guard<std::mutex> lock(g_doneMutex);
             g_done.push_back(std::move(d));
         });
@@ -352,6 +354,8 @@ namespace
         {
             g_pending.erase(guid);
             g_pendingSince.erase(guid);
+            if (proposal)
+                Send(bot, "s\t" + bot->GetName() + "\tbusy");
             for (uint64_t p : g_waiting[guid])
                 if (Player* pl = ObjectAccessor::FindPlayer(ObjectGuid(p)))
                     Send(pl, "s\t" + bot->GetName() + "\tbusy");
@@ -409,6 +413,16 @@ namespace
                 g_upload[me].erase(code);
                 g_dirty.insert(me);
             }
+        }
+        else if (cmd == "gen" && g_enable)
+        {
+            // SmartGen: the client may say how the character stands in the world (Freeborn, cast out...)
+            std::string context = p.size() >= 2 ? Cut(Decode(p[1]), 200) : std::string();
+            for (char& c : context)
+                if (c == '\n' || c == '"')
+                    c = ' ';
+            Send(player, "s\t" + player->GetName() + "\twriting");
+            Request(player, 0, context, true);
         }
         else if (cmd == "clear")
         {
@@ -520,6 +534,18 @@ void Rp_Update(uint32_t diff)
         g_pendingSince.erase(d.guid);
         Player* bot = ObjectAccessor::FindPlayer(ObjectGuid(d.guid));
         std::string const name = bot ? bot->GetName() : std::string();
+        if (d.proposal)
+        {
+            if (bot)
+            {
+                if (d.ok)
+                    SendSheet(bot, name, d.sheet, "proposal");
+                else
+                    Send(bot, "s\t" + name + "\tfailed");
+            }
+            g_waiting.erase(d.guid);
+            continue;
+        }
         if (d.ok)
         {
             g_sheets[d.guid] = d.sheet;

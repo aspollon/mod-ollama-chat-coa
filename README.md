@@ -513,6 +513,11 @@ stops bots answering across factions in say/yell — the client renders those as
 gibberish anyway, so a fluent reply is the most immersion-breaking thing the
 module can do.
 
+`OllamaChat.UnderstandAll` (default 2: follows `AllowTwoSide.Interaction.Chat`)
+lets every player read what bots say, whisper and yell, and lets them answer
+across the sides; on a realm where both sides read each other's chat (and with
+Freeborn) that is the only consistent choice.
+
 Race and class voices can be overridden per server in the
 `mod_ollama_chat_voice` table without a rebuild.
 
@@ -584,7 +589,7 @@ Pull requests, bug reports, and feature suggestions are welcome. Please adhere t
 
 ## Roleplay sheets (AFKRoleplay)
 
-The client add-on `client/AddOns/AFKRoleplay` (AFK Realm installs it with the module) shows a roleplay sheet for every character: `/rp` or the **RP** button on the target frame or the inspect window. Write your own with `/rp edit`; bots get theirs written by the language model (ahead of time while it is idle, else when opened, and before the first answer of a bot spoken to without one: `OllamaChat.RP.SheetFirst`). Bots read both when they talk. Settings: `OllamaChat.RP.*`. Details: `docs/2026-11-11-roleplay-sheets.md`.
+The client add-on `client/AddOns/AFKRoleplay` (AFK Realm installs it with the module) shows a roleplay sheet for every character: `/rp` or the **RP** button on the target frame or the inspect window. Write your own with `/rp edit`; bots get theirs written by the language model (ahead of time while it is idle, else when opened, and before the first answer of a bot spoken to without one: `OllamaChat.RP.SheetFirst`). Bots read both when they talk. **SmartGen** in the sheet window has the language model write a draft of your own sheet: what you wrote yourself stays, empty fields are filled, another click gives a new draft; nothing is kept until you save. With mod-freeborn the draft knows your way (Freeborn, cast out ...), and a sheet begun at character creation opens with the draft at your first login. Settings: `OllamaChat.RP.*`. Details: `docs/2026-11-11-roleplay-sheets.md`.
 
 ## Bot surnames
 
