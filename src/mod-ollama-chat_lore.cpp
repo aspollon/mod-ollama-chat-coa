@@ -3,6 +3,8 @@
 #include "mod-ollama-chat_config.h"
 
 #include "Config.h"
+#include "DBCStores.h"
+#include "ObjectMgr.h"
 #include "Player.h"
 
 #include <algorithm>
@@ -75,8 +77,19 @@ namespace
         if (byName.empty())
             for (size_t i = 0; i < LoreData::RaceCount; ++i)
                 byName[LoreData::Races[i].key] = &LoreData::Races[i];
-        auto it = byName.find(Lower(Coa_RaceName(race)));
-        return it == byName.end() ? nullptr : it->second;
+        std::vector<std::string> const names = Coa_RaceNameCandidates(race);
+        for (std::string const& name : names)
+            if (auto it = byName.find(name); it != byName.end())
+                return it->second;
+        // a server's own spelling: the name among an entry's keywords
+        for (std::string const& name : names)
+            for (size_t i = 0; i < LoreData::RaceCount; ++i)
+            {
+                std::string kws = std::string(",") + LoreData::Races[i].keywords + ",";
+                if (kws.find("," + name + ",") != std::string::npos)
+                    return &LoreData::Races[i];
+            }
+        return nullptr;
     }
 
     const LoreEntry* ById(const LoreEntry* table, size_t count, uint32_t id)
@@ -249,4 +262,24 @@ std::string Lore_BuildTopicSectionShort(Player* bot, Player* other, const std::s
 std::string Lore_BuildSection(Player* bot, Player* other, const std::string& message)
 {
     return Lore_BuildStaticSection(bot, other) + Lore_BuildTopicSection(bot, other, message);
+}
+
+void Lore_ReportMissingRaces()
+{
+    std::string missing;
+    for (ChrRacesEntry const* entry : sChrRacesStore)
+    {
+        uint8_t race = uint8_t(entry->RaceID);
+        bool playable = false;
+        for (uint8_t cls = 1; cls < MAX_CLASSES && !playable; ++cls)
+            playable = sObjectMgr->GetPlayerInfo(race, cls) != nullptr;
+        if (!playable)
+            continue;
+        bool lore = RaceEntry(race) != nullptr, voice = !Coa_RaceVoice(race).empty();
+        if (!lore || !voice)
+            missing += (missing.empty() ? "" : ", ") + Coa_RaceName(race) + " (" + std::to_string(race) +
+                       (!lore && !voice ? ": lore, voice" : !lore ? ": lore" : ": voice") + ")";
+    }
+    if (!missing.empty())
+        LOG_WARN("module.ollamachat", "Ollama chat: no lore or voice yet for {} - bots of these races talk without it.", missing);
 }

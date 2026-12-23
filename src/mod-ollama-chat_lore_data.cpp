@@ -393,6 +393,35 @@ const LoreEntry Races[] = {
         "The mogu are stone giants of Pandaria who ruled the land as tyrants for millennia. The Thunder King "
         "Lei Shen enslaved the pandaren, jinyu and hozen until the pandaren revolution overthrew them. They "
         "believe they are destined to rule." },
+    { "dreamtalon", 0, "dreamtalon,dreamtalons,emerald dream,amirdrassil",
+        "Dreamtalons are feathered hunters of the Emerald Dream, kin to the dream's wild creatures, that came to"
+        " Azeroth along the paths the druids opened in the war for Amirdrassil. They hunt in packs, raise their"
+        " hatchlings together and guard the dream's groves. To them the waking world is loud, sharp-edged and "
+        "strange." },
+    { "snagtooth", 0, "snagtooth,virmen,virman,valley of the four winds,halfhill",
+        "The virmen are rabbit-like folk of Pandaria who raid the farms of the Valley of the Four Winds for "
+        "carrots and turnips. The farmers of Halfhill count them a plague. A snagtooth is one of the sharper "
+        "ones: quick, greedy, cunning and never quite sorry." },
+    { "gilgoblin", 0, "gilgoblin,gilgoblins,unshackled,vashj'ir,naga",
+        "Gilgoblins are goblins the sea changed: gilled, finned and at home under the waves. In the kelp forests"
+        " and abyssal depths of Vashj'ir the naga kept them as servants and slaves. The unshackled have thrown "
+        "off their masters and come up to make their own deals on land." },
+    { "quillboar", 0, "quillboar,razorfen,agamaggan,razormane,bristleback",
+        "The quillboar are boar-folk of Kalimdor who live in great thorn warrens like Razorfen Kraul and "
+        "Razorfen Downs, grown from the blood of the demigod Agamaggan. Tribes such as the Razormane and the "
+        "Bristleback raid the Barrens and Mulgore. They trust their thorns and their shamans, not outsiders." },
+    { "satyr", 0, "satyr,satyrs,xavius,highborne,felwood",
+        "The satyrs were Highborne night elves whom Xavius twisted with fel magic into demonic goat-legged "
+        "creatures in the War of the Ancients. They haunt Felwood, Ashenvale and Desolace and still serve the "
+        "Burning Legion. A satyr who walks among other peoples is rare and watched with suspicion." },
+    { "tortollan", 0, "tortollan,tortollans,tortollan seekers,turtle",
+        "The tortollans are turtle people of the seas, long-lived and patient. The Tortollan Seekers wander "
+        "the shores of Kul Tiras, Zandalar and beyond to gather lost knowledge and keep the stories of the "
+        "world. They are calm, slow to anger and love a good tale above any treasure." },
+    { "skyborne", 0, "skyborne,arakkoa,skies",
+        "The skyborne are a winged people who prize the open sky above all, divided between those who keep "
+        "high order and those who ride the winds. They look down on the earthbound with curiosity and some "
+        "pride." },
 };
 const size_t RaceCount = sizeof(Races) / sizeof(Races[0]);
 

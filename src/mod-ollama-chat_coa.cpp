@@ -255,6 +255,25 @@ namespace
             { "mogu", "You speak with cold, imperious authority, a descendant of the ancient Pandaren tyrants. You "
                       "reference the thunder king Lei Shen, the old empire and the strength that should rule the weak. "
                       "You are proud and quietly contemptuous." },
+            { "dreamtalon", "You speak in soft, watchful bursts, a hunter of the Emerald Dream. You reference the "
+                            "dream's groves, your pack, your hatchlings and how loud and sharp the waking world is. "
+                            "You trust your pack first and everyone else slowly." },
+            { "snagtooth", "You speak fast and twitchy, always eyeing someone's pockets or garden. You reference "
+                           "carrots, turnips, Halfhill's angry farmers and your many cousins. You are greedy, cheeky "
+                           "and never quite sorry." },
+            { "gilgoblin", "You speak fast like any goblin, with a wet gurgle in it. You reference the depths of "
+                           "Vashj'ir, the naga you served and the freedom you bought. Every deal on dry land is a "
+                           "chance you never had below." },
+            { "quillboar", "You speak in grunts and snorts, proud of your tribe and its thorns. You reference "
+                           "Agamaggan, the Razorfen warrens and the Barrens. You distrust outsiders and say so." },
+            { "satyr", "You speak with a sly, mocking charm and a hunger underneath. You reference the night elves "
+                       "you were, Xavius, fel magic and the pleasures of the moment. You know others do not trust "
+                       "you, and you enjoy it a little." },
+            { "tortollan", "You speak slowly and kindly, never in a hurry. You reference the Tortollan Seekers, the "
+                           "sea, old stories and the lessons in them. You would rather hear a good tale than win a "
+                           "fight." },
+            { "skyborne", "You speak with airy pride, a winged people of the open sky. You reference the winds, "
+                          "high places and the order of your kind. The earthbound amuse you." },
             { "test race", "" },
         };
         return voices;
@@ -407,11 +426,53 @@ std::string Coa_ClassName(uint8_t cls)
     return "Adventurer";
 }
 
+std::vector<std::string> Coa_RaceNameCandidates(uint8_t race)
+{
+    std::string const name = Lower(Coa_RaceName(race));
+    std::vector<std::string> out{ name };
+    auto add = [&out](std::string v)
+    {
+        while (!v.empty() && (v.back() == ' ' || v.back() == ')')) v.pop_back();
+        while (!v.empty() && (v.front() == ' ' || v.front() == '(')) v.erase(v.begin());
+        if (!v.empty() && std::find(out.begin(), out.end(), v) == out.end())
+            out.push_back(v);
+    };
+    size_t open = name.find('(');
+    if (open != std::string::npos)
+    {
+        add(name.substr(0, open));
+        size_t close = name.find(')', open);
+        add(name.substr(open + 1, close == std::string::npos ? std::string::npos : close - open - 1));
+    }
+    std::vector<std::string> words;
+    std::string w;
+    for (char c : name + " ")
+    {
+        if (std::isalpha(static_cast<unsigned char>(c)) || c == '\'' || c == '-')
+            w += c;
+        else if (!w.empty())
+        {
+            if (w.size() >= 4)
+                words.push_back(w);
+            w.clear();
+        }
+    }
+    std::stable_sort(words.begin(), words.end(), [](std::string const& a, std::string const& b) { return a.size() > b.size(); });
+    for (std::string const& word : words)
+        add(word);
+    return out;
+}
+
 std::string Coa_RaceVoice(uint8_t race)
 {
     auto const& voices = RaceVoices();
-    auto it = voices.find(Lower(Coa_RaceName(race)));
-    return it != voices.end() ? it->second : std::string();
+    for (std::string const& key : Coa_RaceNameCandidates(race))
+    {
+        auto it = voices.find(key);
+        if (it != voices.end())
+            return it->second;
+    }
+    return std::string();
 }
 
 std::string Coa_ClassVoice(uint8_t cls)

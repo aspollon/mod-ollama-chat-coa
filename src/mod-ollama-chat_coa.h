@@ -26,6 +26,10 @@ std::string Coa_DescribeRace(Player const* player);
 // The class's name as the game shows it ("Felsworn", "Knight of Xoroth"); never empty.
 std::string Coa_ClassName(uint8_t cls);
 
+// The names a race's lore and voice may be filed under, best first: the full name, without a part in brackets,
+// the bracketed part, then each longer word ("Gilgoblin (Unshackled)", "Thin Human", a server's own spelling).
+std::vector<std::string> Coa_RaceNameCandidates(uint8_t race);
+
 // How a member of this race speaks and what it carries with it; "" when the race is not known.
 std::string Coa_RaceVoice(uint8_t race);
 

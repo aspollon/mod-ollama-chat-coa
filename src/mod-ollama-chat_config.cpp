@@ -1,4 +1,5 @@
 #include "mod-ollama-chat_config.h"
+#include "mod-ollama-chat_lore.h"
 #include "mod-ollama-chat_rp.h"
 #include "mod-ollama-chat_expression.h"
 #include "mod-ollama-chat_handler.h"
@@ -1184,6 +1185,7 @@ void OllamaChatConfigWorldScript::OnStartup()
     LoadBotPersonalityList();
     LoadBotConversationHistoryFromDB();
     Roleplay_Load();
+    Lore_ReportMissingRaces();
     Bond_RegisterBridge();
     Presence_RegisterBridge();
 
