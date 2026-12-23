@@ -388,6 +388,11 @@ namespace
         CreatureTemplate const* t = c->GetCreatureTemplate();
         if (!t || t->type != CREATURE_TYPE_HUMANOID)
             return false;
+        // a people that holds the player in low standing does not chat with him
+        if (FactionTemplateEntry const* ft = c->GetFactionTemplateEntry())
+            if (FactionEntry const* f = sFactionStore.LookupEntry(ft->faction); f && f->CanHaveReputation() &&
+                p->GetReputationRank(f->ID) < REP_NEUTRAL)
+                return false;
         return !c->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
     }
 
