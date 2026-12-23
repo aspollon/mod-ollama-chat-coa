@@ -179,8 +179,8 @@ namespace
         {
             bool own = !partner.empty() && f.partner == partner;
             float d = f.map == listener->GetMapId() ? std::hypot(f.x - listener->GetPositionX(), f.y - listener->GetPositionY()) : 1e9f;
-            bool far = (f.importance >= 9 && now - f.at >= 2 * 86400);
-            if (!own && d > Reach(f, now) && !far)
+            bool faraway = (f.importance >= 9 && now - f.at >= 2 * 86400);
+            if (!own && d > Reach(f, now) && !faraway)
                 continue;
             float score = float(f.importance) - float(now - f.at) / 86400.0f * 0.3f;
             if (own)
