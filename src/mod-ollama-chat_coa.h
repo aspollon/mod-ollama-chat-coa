@@ -15,6 +15,14 @@
 // The race's name as the game shows it ("High Elf", "Highmountain Tauren"); never empty.
 std::string Coa_RaceName(uint8_t race);
 
+class Player;
+
+// The side a player walks with: "Alliance", "Horde", or with mod-freeborn "Freeborn" / "Outcast".
+std::string Coa_PlayerFaction(Player const* player);
+
+// The race as a stranger would size it up: "Tauren", "Freeborn Tauren", "Tauren of the Alliance".
+std::string Coa_DescribeRace(Player const* player);
+
 // The class's name as the game shows it ("Felsworn", "Knight of Xoroth"); never empty.
 std::string Coa_ClassName(uint8_t cls);
 

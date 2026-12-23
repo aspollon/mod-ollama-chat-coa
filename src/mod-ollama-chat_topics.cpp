@@ -134,12 +134,10 @@ namespace
         return "adventurer";
     }
 
+    // real players too: they were "traveller" before, so a bot never remarked on a tauren necromancer
     std::string RaceName(Player* p)
     {
-        PlayerbotAI* ai = PlayerbotsMgr::instance().GetPlayerbotAI(p);
-        if (ai && ai->GetChatHelper())
-            return Coa_RaceName(p->getRace());
-        return "traveller";
+        return Coa_DescribeRace(p);
     }
 
     std::string TimeOfDayText()

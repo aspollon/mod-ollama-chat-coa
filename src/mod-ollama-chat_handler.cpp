@@ -2283,7 +2283,11 @@ BotPromptParts GenerateBotPromptParts(Player* bot, std::string playerMessage, Pl
     std::string playerRole          = CleanRoleForPrompt(ChatHelper::FormatClass(player, AiFactory::GetPlayerSpecTab(player)));
     uint8_t playerGenderByte        = player->getGender();
     std::string playerGender        = (playerGenderByte == 0 ? "Male" : "Female");
-    std::string playerFaction       = (player->GetTeamId() == TEAM_ALLIANCE ? "Alliance" : "Horde");
+    std::string playerFaction       = Coa_PlayerFaction(player);
+    if (playerFaction == "Freeborn")
+        playerFaction = "Freeborn (sworn to neither Alliance nor Horde, judged by deeds alone)";
+    else if (playerFaction == "Outcast")
+        playerFaction = "Outcast (cast out by every people)";
     std::string playerGuild         = (player->GetGuild() ? player->GetGuild()->GetName() : "No Guild");
     std::string playerGroupStatus   = (player->GetGroup() ? "In a group" : "Solo");
     uint32_t playerGold             = player->GetMoney() / 10000;
@@ -2477,7 +2481,7 @@ std::string BuildEmoteReactionPrompt(Player* bot, Player* player, uint32_t textE
         fmt::arg("bot_personality_name", personality),
         fmt::arg("player_name", player->GetName()),
         fmt::arg("player_class", botAI->GetChatHelper()->FormatClass(player->getClass())),
-        fmt::arg("player_race", Coa_RaceName(player->getRace())),
+        fmt::arg("player_race", Coa_DescribeRace(player)),
         fmt::arg("emote_name", emoteName));
 
     if (g_RoleplayEnable)

@@ -1,7 +1,9 @@
 #include "mod-ollama-chat_coa.h"
 #include "mod-ollama-chat_response.h"
 
+#include "Config.h"
 #include "DBCStores.h"
+#include "Player.h"
 #include "SharedDefines.h"
 
 #include <algorithm>
@@ -358,6 +360,43 @@ std::string Coa_RaceName(uint8_t race)
         if (entry->name[0] && *entry->name[0])
             return entry->name[0];
     return "Adventurer";
+}
+
+namespace
+{
+    // mod-freeborn's faction templates; read once, the module may not be installed
+    uint32_t FreebornTemplate(bool outcast)
+    {
+        static uint32_t const freeborn = sConfigMgr->GetOption<uint32>("Freeborn.FactionTemplate", 9910, false);
+        static uint32_t const cast = sConfigMgr->GetOption<uint32>("Freeborn.OutcastFactionTemplate", 9911, false);
+        return outcast ? cast : freeborn;
+    }
+}
+
+std::string Coa_PlayerFaction(Player const* player)
+{
+    if (!player)
+        return "Alliance";
+    if (player->GetFaction() == FreebornTemplate(false))
+        return "Freeborn";
+    if (player->GetFaction() == FreebornTemplate(true))
+        return "Outcast";
+    return player->GetTeamId() == TEAM_ALLIANCE ? "Alliance" : "Horde";
+}
+
+std::string Coa_DescribeRace(Player const* player)
+{
+    if (!player)
+        return "traveller";
+    std::string const race = Coa_RaceName(player->getRace());
+    std::string const faction = Coa_PlayerFaction(player);
+    if (faction == "Freeborn")
+        return "Freeborn " + race;
+    if (faction == "Outcast")
+        return "outcast " + race;
+    if (Player::TeamIdForRace(player->getRace()) != player->GetTeamId())
+        return race + " of the " + faction;   // a tauren among the Alliance is worth a remark
+    return race;
 }
 
 std::string Coa_ClassName(uint8_t cls)
