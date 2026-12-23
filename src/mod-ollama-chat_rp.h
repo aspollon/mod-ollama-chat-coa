@@ -13,6 +13,8 @@ class Player;
 // Exchanged as hidden "AFKRP" addon messages; bots and the prompts read them. World thread only.
 void Rp_LoadConfig();
 void Rp_Update(uint32_t diff);
+// The creation screen's SmartGen (CoA64 glue packets): registers its server script.
+void Rp_RegisterGlue();
 std::string Rp_PromptSection(Player* bot, Player* player);
 // Forgets the sheets the language model wrote, for one bot by name or for all ("all"); they are written again when
 // asked for or near a player. Players' own sheets stay. Returns how many were removed.

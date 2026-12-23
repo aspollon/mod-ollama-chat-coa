@@ -19,7 +19,9 @@
 #include "ObjectAccessor.h"
 #include "Player.h"
 #include "WorldPacket.h"
+#include "ScriptMgr.h"
 #include "WorldSession.h"
+#include "WorldSessionMgr.h"
 
 #include <algorithm>
 #include <cctype>
@@ -60,7 +62,7 @@ namespace
     bool g_loaded = false;
     uint32_t g_tick = 0, g_flush = 0, g_hourTimer = 0, g_madeThisHour = 0;
 
-    struct Done { uint64_t guid; bool ok; Sheet sheet; bool proposal = false; };
+    struct Done { uint64_t guid; bool ok; Sheet sheet; bool proposal = false; uint32_t account = 0; };   // account: from the creation screen
     struct After { uint64_t deadline; std::function<void()> fn; };
     std::unordered_map<uint64_t, std::vector<After>> g_after;            // bot -> answers waiting for its sheet
 
@@ -76,6 +78,27 @@ namespace
     }
     std::mutex g_doneMutex;
     std::vector<Done> g_done;                                           // worker -> world
+
+    // SmartGen from the character creation screen (CoA64 glue packets): socket thread -> world thread
+    struct GlueAsk { uint32_t account; std::string name; uint8_t race, cls; bool female; std::string standing; };
+    std::mutex g_glueMutex;
+    std::vector<GlueAsk> g_glueAsks;
+    std::unordered_set<uint32_t> g_gluePending;                         // accounts waiting, world thread
+    constexpr uint16_t GLUE_CMSG = 0x002;   // CMSG_DBLOOKUP: never handled, below CoA's extension range
+    constexpr uint16_t GLUE_SMSG = 0x6E8;   // free in CoA's table; the glue handler reads it
+
+    void GlueReply(WorldSession* session, std::string const& state, Sheet const* sheet = nullptr)
+    {
+        WorldPacket data(Opcodes(GLUE_SMSG), 512);
+        data << std::string("OC") << state;
+        if (sheet)
+            for (char const* code : { "TI", "AG", "HO", "PE", "HI" })
+            {
+                auto it = sheet->f.find(code);
+                data << (it == sheet->f.end() ? std::string() : it->second);
+            }
+        session->SendPacket(&data);
+    }
 
     size_t MaxOf(std::string const& code)
     {
@@ -240,21 +263,14 @@ namespace
 
     // The language model writes a bot's sheet once, from who the bot already is.
     // proposal: SmartGen for a player's own sheet; the draft goes back to them to edit and is not kept here
-    void Request(Player* bot, uint64_t asker, std::string const& context = std::string(), bool proposal = false)
+    // The sheet's prompt, from who the character is; world thread (it reads the language setting).
+    std::string SheetPrompt(std::string const& name, bool female, uint8_t race, uint8_t cls, std::string const& standing,
+                            std::string const& personality)
     {
-        uint64_t const guid = bot->GetGUID().GetRawValue();
-        if (asker)
-            g_waiting[guid].push_back(asker);
-        if (g_pending.count(guid))
-            return;
-
-        std::string const personality = proposal ? std::string() : GetPersonalityPromptAddition(GetBotPersonality(bot));
-        std::string const standing = !context.empty() ? context :
-            std::string("of the ") + (bot->GetTeamId() == TEAM_ALLIANCE ? "Alliance" : "Horde");
         std::string prompt =
-            "Write a short roleplay character sheet for " + bot->GetName() + ", a " +
-            (bot->getGender() == GENDER_FEMALE ? "female " : "male ") + Coa_RaceName(bot->getRace()) + " " +
-            ClassName(bot->getClass()) + ", " + standing + ", in the world of Warcraft, in the time of the war against the Lich King. ";
+            "Write a short roleplay character sheet for " + name + ", a " + (female ? "female " : "male ") +
+            Coa_RaceName(race) + " " + ClassName(cls) + ", " + standing +
+            ", in the world of Warcraft, in the time of the war against the Lich King. ";
         if (!personality.empty())
             prompt += "Their temperament: " + personality + " ";
         prompt += "Invent a believable life that fits their people, their calling and their temperament. Nothing about game "
@@ -268,12 +284,15 @@ namespace
                   "CURRENTLY: one sentence, what they are doing or seeking right now";
         if (!g_language.empty())
             prompt += "\nWrite the text after each label in " + g_language + "; keep the labels in English.";
+        return prompt;
+    }
 
-        g_pending.insert(guid);
-        g_pendingSince[guid] = g_clock;
-        bool const queued = OllamaDispatch_SubmitJob([guid, prompt, proposal]()
+    // Writes the sheet on a worker; the world thread hears back through g_done whatever happens.
+    bool SubmitSheet(Done base, std::string const& prompt)
+    {
+        return OllamaDispatch_SubmitJob([base, prompt]()
         {
-            Done d{ guid, false, {}, proposal };
+            Done d = base;
             // Whatever happens in here, the world thread hears back; a lost answer used to stop all writing ahead.
             try
             {
@@ -346,10 +365,29 @@ namespace
             {
                 d.ok = false;
             }
-            d.sheet.bot = !proposal;
+            d.sheet.bot = !d.proposal && !d.account;
             std::lock_guard<std::mutex> lock(g_doneMutex);
             g_done.push_back(std::move(d));
         });
+    }
+
+    void Request(Player* bot, uint64_t asker, std::string const& context = std::string(), bool proposal = false)
+    {
+        uint64_t const guid = bot->GetGUID().GetRawValue();
+        if (asker)
+            g_waiting[guid].push_back(asker);
+        if (g_pending.count(guid))
+            return;
+
+        std::string const personality = proposal ? std::string() : GetPersonalityPromptAddition(GetBotPersonality(bot));
+        std::string const standing = !context.empty() ? context :
+            std::string("of the ") + (bot->GetTeamId() == TEAM_ALLIANCE ? "Alliance" : "Horde");
+        std::string const prompt = SheetPrompt(bot->GetName(), bot->getGender() == GENDER_FEMALE, bot->getRace(),
+                                               bot->getClass(), standing, personality);
+
+        g_pending.insert(guid);
+        g_pendingSince[guid] = g_clock;
+        bool const queued = SubmitSheet(Done{ guid, false, {}, proposal }, prompt);
         if (!queued)
         {
             g_pending.erase(guid);
@@ -523,6 +561,32 @@ void Rp_Update(uint32_t diff)
     if (!g_loaded)
         Load();
 
+    std::vector<GlueAsk> asks;
+    {
+        std::lock_guard<std::mutex> lock(g_glueMutex);
+        asks.swap(g_glueAsks);
+    }
+    for (GlueAsk const& a : asks)
+    {
+        if (g_gluePending.count(a.account))
+            continue;
+        WorldSession* session = sWorldSessionMgr->FindSession(a.account);
+        if (!session)
+            continue;
+        if (!g_enable)
+        {
+            GlueReply(session, "off");
+            continue;
+        }
+        Done base{ 0, false, {}, true, a.account };
+        if (SubmitSheet(base, SheetPrompt(a.name.empty() ? std::string("a newcomer") : a.name, a.female, a.race, a.cls,
+                                          a.standing.empty() ? std::string("a newcomer to the wider world") : a.standing,
+                                          std::string())))
+            g_gluePending.insert(a.account);
+        else
+            GlueReply(session, "busy");
+    }
+
     std::vector<Done> done;
     {
         std::lock_guard<std::mutex> lock(g_doneMutex);
@@ -530,6 +594,13 @@ void Rp_Update(uint32_t diff)
     }
     for (Done& d : done)
     {
+        if (d.account)
+        {
+            g_gluePending.erase(d.account);
+            if (WorldSession* session = sWorldSessionMgr->FindSession(d.account))
+                GlueReply(session, d.ok ? "proposal" : "failed", d.ok ? &d.sheet : nullptr);
+            continue;
+        }
         g_pending.erase(d.guid);
         g_pendingSince.erase(d.guid);
         Player* bot = ObjectAccessor::FindPlayer(ObjectGuid(d.guid));
@@ -721,4 +792,41 @@ void OllamaRpChat::OnPlayerBeforeSendChatMessage(Player* player, uint32& type, u
     if (lang != LANG_ADDON || type != CHAT_MSG_WHISPER || !player || msg.compare(0, 6, "AFKRP\t") != 0)
         return;
     Handle(player, msg.substr(6));
+}
+
+// The creation screen asks for a sheet before the character exists: "OC", "gen", name, race, class, female, standing.
+class OllamaChatGlue : public ServerScript
+{
+public:
+    OllamaChatGlue() : ServerScript("OllamaChatGlue", { SERVERHOOK_CAN_PACKET_RECEIVE_EARLY }) { }
+
+    bool CanPacketReceiveEarly(WorldSession* session, WorldPacket const& packet) override
+    {
+        if (packet.GetOpcode() != GLUE_CMSG || !session || session->GetPlayer())
+            return true;
+        WorldPacket in(packet);
+        std::string tag;
+        in >> tag;
+        if (tag != "OC")
+            return true;    // another module's message
+        GlueAsk a{};
+        std::string cmd;
+        uint8_t female = 0;
+        in >> cmd >> a.name >> a.race >> a.cls >> female >> a.standing;
+        if (cmd != "gen")
+            return false;
+        a.account = session->GetAccountId();
+        a.female = female != 0;
+        a.name = a.name.substr(0, 24);
+        a.standing = a.standing.substr(0, 120);
+        std::lock_guard<std::mutex> lock(g_glueMutex);
+        if (g_glueAsks.size() < 64)
+            g_glueAsks.push_back(std::move(a));
+        return false;
+    }
+};
+
+void Rp_RegisterGlue()
+{
+    new OllamaChatGlue();
 }

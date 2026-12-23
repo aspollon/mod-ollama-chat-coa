@@ -16,6 +16,7 @@ void Addmod_ollama_chat_coaScripts()
     new PlayerBotChatHandler();
     new OllamaChatMaintenance();
     new OllamaBotRandomChatter();
+    Rp_RegisterGlue();
 
     LOG_INFO("server.loading", "[Ollama Chat] Registering mod-ollama-chat events.");
     new ChatOnKill();
