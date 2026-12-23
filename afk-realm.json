@@ -210,6 +210,12 @@
       "key": "OllamaChat.MaxReplyLength",
       "value": "600",
       "why": "A longer answer is sent as several chat lines instead of being cut after 240 characters."
+    },
+    {
+      "file": "playerbots.conf",
+      "key": "AiPlayerbot.CoaMind.Enable",
+      "value": "0",
+      "why": "mod-playerbots' own language-model chat (CoA Mind) stays off: with both on, bots would answer twice. This module does the talking."
     }
   ],
   "patches": [
