@@ -302,6 +302,38 @@ local targetBtn = CreateFrame("Button", "AFKRP_TargetButton", TargetFrame, "UIPa
 size(targetBtn, 34, 18); targetBtn:SetPoint("TOPLEFT", TargetFrame, "TOPLEFT", 6, -4); targetBtn:SetText("RP"); targetBtn:Hide()
 targetBtn:SetScript("OnClick", function() open((UnitName("target"))) end)
 
+-- Minimap button: left = acquaintances, right = own sheet, drag moves it around the rim.
+local mmBtn = CreateFrame("Button", "AFKRP_MinimapButton", Minimap)
+size(mmBtn, 31, 31); mmBtn:SetFrameStrata("MEDIUM"); mmBtn:SetFrameLevel(8)
+mmBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp"); mmBtn:RegisterForDrag("LeftButton")
+mmBtn:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+local mmIcon = mmBtn:CreateTexture(nil, "BACKGROUND")
+size(mmIcon, 20, 20); mmIcon:SetPoint("CENTER", 0, 1); mmIcon:SetTexture("Interface\\Icons\\INV_Misc_GroupNeedMore")
+local mmRing = mmBtn:CreateTexture(nil, "OVERLAY")
+size(mmRing, 53, 53); mmRing:SetPoint("TOPLEFT"); mmRing:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+local function mmPlace()
+  local a = math.rad((AFKRoleplayDB and AFKRoleplayDB.mmAngle) or 200)
+  mmBtn:ClearAllPoints(); mmBtn:SetPoint("CENTER", Minimap, "CENTER", 80 * math.cos(a), 80 * math.sin(a))
+end
+mmBtn:SetScript("OnDragStart", function(self)
+  self:SetScript("OnUpdate", function()
+    local mx, my = Minimap:GetCenter(); local s = Minimap:GetEffectiveScale()
+    local cx, cy = GetCursorPosition()
+    AFKRoleplayDB.mmAngle = math.deg(math.atan2(cy / s - my, cx / s - mx)); mmPlace()
+  end)
+end)
+mmBtn:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+mmBtn:SetScript("OnClick", function(_, button)
+  if button == "RightButton" then open(me()) elseif fr:IsShown() then fr:Hide() else openFriends() end
+end)
+mmBtn:SetScript("OnEnter", function(self)
+  GameTooltip:SetOwner(self, "ANCHOR_LEFT"); GameTooltip:AddLine("AFK Roleplay")
+  GameTooltip:AddLine(de and "Linksklick: Bekannte & Beziehungen" or "Left-click: acquaintances & standing", 1, 1, 1)
+  GameTooltip:AddLine(de and "Rechtsklick: eigener RP-Bogen" or "Right-click: your RP sheet", 1, 1, 1)
+  GameTooltip:AddLine(de and "Ziehen: verschieben" or "Drag: move", 0.6, 0.6, 0.6); GameTooltip:Show()
+end)
+mmBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
 local function addInspectButton()
   if not InspectFrame or AFKRP_InspectButton then return end
   local b = CreateFrame("Button", "AFKRP_InspectButton", InspectFrame, "UIPanelButtonTemplate")
@@ -360,7 +392,7 @@ ev:RegisterEvent("PLAYER_ENTERING_WORLD")
 local uploaded = false
 ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
   if event == "ADDON_LOADED" then
-    if a1 == "AFKRoleplay" then AFKRoleplayDB = AFKRoleplayDB or {} end
+    if a1 == "AFKRoleplay" then AFKRoleplayDB = AFKRoleplayDB or {}; mmPlace() end
     if a1 == "Blizzard_InspectUI" then addInspectButton() end
   elseif event == "CHAT_MSG_ADDON" then
     if a1 == PREFIX and a3 == "WHISPER" and a4 == me() then onMessage(a2) end
