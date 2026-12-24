@@ -260,10 +260,14 @@ end
 
 local function bondRow(i)
   if bondRows[i] then return bondRows[i] end
-  local r = CreateFrame("Frame", nil, frChild); size(r, 310, 40); r:SetPoint("TOPLEFT", 0, -(i - 1) * 42)
+  local r = CreateFrame("Button", nil, frChild); size(r, 310, 54); r:SetPoint("TOPLEFT", 0, -(i - 1) * 56)
+  r:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+  -- a bot's name opens its sheet
+  r:SetScript("OnClick", function(self) if self.bond and self.bond.kind == "b" then open(self.bond.name) end end)
   r.name = r:CreateFontString(nil, "OVERLAY", "GameFontNormal"); r.name:SetPoint("TOPLEFT", 4, -2); r.name:SetJustifyH("LEFT")
   r.note = r:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"); r.note:SetPoint("TOPRIGHT", -4, -4)
-  r.bar = CreateFrame("StatusBar", nil, r); size(r.bar, 300, 14); r.bar:SetPoint("TOPLEFT", 4, -20)
+  r.who = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); r.who:SetPoint("TOPLEFT", 4, -18); r.who:SetJustifyH("LEFT")
+  r.bar = CreateFrame("StatusBar", nil, r); size(r.bar, 300, 14); r.bar:SetPoint("TOPLEFT", 4, -34)
   r.bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar"); r.bar:SetMinMaxValues(-500, 500)
   local bg = r.bar:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetTexture(0, 0, 0, 0.5)
   r.word = r.bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); r.word:SetPoint("CENTER")
@@ -276,13 +280,17 @@ local function showBonds()
   if #bonds == 0 then frEmpty:Show() else frEmpty:Hide() end
   for i, b in ipairs(bonds) do
     local r = bondRow(i)
+    r.bond = b
     r.name:SetText(b.name .. "  |cff888888(" .. (b.kind == "b" and L.bot or L.npc) .. ")|r")
+    local side = b.side == "Alliance" and "|cff4a8cff" .. FACTION_ALLIANCE .. "|r" or b.side == "Horde" and "|cffe03030" .. FACTION_HORDE .. "|r" or ""
+    local who = strtrim((b.race or "") .. " " .. (b.cls or ""))
+    r.who:SetText(who .. ((who ~= "" and side ~= "") and " - " or "") .. side)
     r.note:SetText(b.known and "" or L.stranger)
     r.bar:SetValue(b.score); r.bar:SetStatusBarColor(barColor(b.score))
     r.word:SetText((L.ranks[b.rank] or b.rank) .. " (" .. b.score .. ")")
     r:Show()
   end
-  frChild:SetHeight(math.max(10, #bonds * 42))
+  frChild:SetHeight(math.max(10, #bonds * 56))
 end
 
 local function openFriends()
@@ -335,8 +343,9 @@ local function onMessage(msg)
   elseif cmd == "bl" then
     wipe(bonds)
   elseif cmd == "b" then
-    local kind, name, score, rank, known = strsplit("\t", rest, 5)
-    bonds[#bonds + 1] = { kind = kind, name = name or "?", score = tonumber(score) or 0, rank = rank or "neutral", known = known == "1" }
+    local kind, name, score, rank, known, race, cls, side = strsplit("\t", rest, 8)
+    bonds[#bonds + 1] = { kind = kind, name = name or "?", score = tonumber(score) or 0, rank = rank or "neutral", known = known == "1",
+                          race = race, cls = cls, side = side }
   elseif cmd == "be" then
     if fr:IsShown() then showBonds() end
   elseif cmd == "t" then

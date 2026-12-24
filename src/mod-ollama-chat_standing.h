@@ -9,6 +9,7 @@ class Player;
 // How each bot and creature stands with a real player, -500 (hostile) to +500 (close friend), and whether it knows
 // the player's name. `partner`: "b<bot guid>" or "n<creature entry>", the world's memory's keys. World thread.
 int32_t Standing_Of(Player* p, std::string const& partner);
+bool Standing_KnowsName(Player* p, std::string const& partner);
 void Standing_Add(Player* p, std::string const& partner, std::string const& name, int32_t delta);
 // the player told the partner who they are
 void Standing_Introduce(Player* p, std::string const& partner, std::string const& name);

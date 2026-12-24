@@ -2,7 +2,10 @@
 #include "CoaChatBridge.h"
 #include "mod-ollama-chat_world.h"
 
+#include "CharacterCache.h"
 #include "Chat.h"
+#include "DBCStores.h"
+#include "ObjectMgr.h"
 #include "Config.h"
 #include "DatabaseEnv.h"
 #include "GameTime.h"
@@ -94,6 +97,27 @@ namespace
         to->SendDirectMessage(&data);
     }
 
+    // people, class and side of a bot, or the trade of a creature, for the list: "<people>\t<class or trade>\t<side>"
+    std::string StWho(std::string const& partner)
+    {
+        uint32 const id = uint32(std::strtoul(partner.c_str() + 1, nullptr, 10));
+        if (partner[0] == 'n')
+        {
+            CreatureTemplate const* t = sObjectMgr->GetCreatureTemplate(id);
+            return std::string("\t") + (t ? t->SubName : "") + "\t";
+        }
+        ObjectGuid const guid = ObjectGuid::Create<HighGuid::Player>(id);
+        CharacterCacheEntry const* e = sCharacterCache->GetCharacterCacheByGuid(guid);
+        if (!e)
+            return "\t\t";
+        ChrRacesEntry const* race = sChrRacesStore.LookupEntry(e->Race);
+        ChrClassesEntry const* cls = sChrClassesStore.LookupEntry(e->Class);
+        Player* bot = ObjectAccessor::FindConnectedPlayer(guid);
+        TeamId const team = bot ? bot->GetTeamId() : Player::TeamIdForRace(e->Race);
+        return std::string(race ? race->name[0] : "") + "\t" + (cls ? cls->name[0] : "") + "\t" +
+               (team == TEAM_ALLIANCE ? "Alliance" : team == TEAM_HORDE ? "Horde" : "");
+    }
+
     std::string StLowered(std::string s)
     {
         std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return char(std::tolower(c)); });
@@ -110,6 +134,17 @@ int32_t Standing_Of(Player* p, std::string const& partner)
         return 0;
     auto b = it->second.find(partner);
     return b == it->second.end() ? 0 : b->second.score;
+}
+
+bool Standing_KnowsName(Player* p, std::string const& partner)
+{
+    if (!g_st.enabled || !g_st.names)
+        return true;
+    auto it = g_stBonds.find(p ? p->GetGUID().GetCounter() : 0);
+    if (it == g_stBonds.end())
+        return false;
+    auto b = it->second.find(partner);
+    return b != it->second.end() && b->second.known;
 }
 
 void Standing_Add(Player* p, std::string const& partner, std::string const& name, int32_t delta)
@@ -162,7 +197,8 @@ std::string Standing_PromptLine(Player* p, std::string const& partner)
     if (g_st.names && !(b && b->known))
         out += std::string(out.empty() ? "" : " ") + "You have never been told this person's name: they are called " + who +
                " here only so you can follow the talk. Never call them by it; say traveller, friend or stranger, or name them by what you"
-               " see, until they tell you who they are.";
+               " see, until they tell you who they are. What you heard about someone of that name is hearsay about a name: you cannot"
+               " be sure this stranger is them, though you may wonder aloud or ask.";
     return out;
 }
 
@@ -174,7 +210,7 @@ void Standing_SendList(Player* p)
         for (auto const& [partner, b] : it->second)
             if (!b.name.empty() && (b.known || b.score))
                 rows.push_back({ b.last, std::string(1, partner[0]) + "\t" + b.name + "\t" + std::to_string(b.score) + "\t" +
-                                 StRankOf(b.score).word + "\t" + (b.known ? "1" : "0") });
+                                 StRankOf(b.score).word + "\t" + (b.known ? "1" : "0") + "\t" + StWho(partner) });
     std::sort(rows.begin(), rows.end(), [](auto const& a, auto const& b) { return a.first > b.first; });
     if (rows.size() > 60)
         rows.resize(60);

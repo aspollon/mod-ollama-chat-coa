@@ -776,18 +776,22 @@ std::string Rp_PromptSection(Player* bot, Player* player)
         if (theirs != g_sheets.end() && !theirs->second.bot)
         {
             auto& f = theirs->second.f;
+            // a stranger sees only what is in front of it; the rest comes with knowing them, the past with liking them
+            std::string const partner = "b" + std::to_string(bot->GetGUID().GetCounter());
+            bool const known = Standing_KnowsName(player, partner), close = known && Standing_Of(player, partner) >= 30;
             std::string about;
-            if (!f["NA"].empty()) about += " Calls themselves " + Short(f["NA"], 40) + ".";
-            if (!f["TI"].empty()) about += " Known as: " + Short(f["TI"], 80) + ".";
-            if (!f["AG"].empty()) about += " Age: " + Short(f["AG"], 40) + ".";
-            if (!f["HO"].empty()) about += " From: " + Short(f["HO"], 80) + ".";
+            if (known && !f["NA"].empty()) about += " Calls themselves " + Short(f["NA"], 40) + ".";
+            if (known && !f["TI"].empty()) about += " Known as: " + Short(f["TI"], 80) + ".";
+            if (!f["AG"].empty()) about += " Looks about: " + Short(f["AG"], 40) + ".";
+            if (known && !f["HO"].empty()) about += " From: " + Short(f["HO"], 80) + ".";
             if (!f["AP"].empty()) about += " Looks: " + Short(f["AP"], 300);
-            if (!f["PE"].empty()) about += " Manner: " + Short(f["PE"], 200);
-            if (!f["HI"].empty()) about += " Their past, as far as people know: " + Short(f["HI"], 400);
-            if (!f["CU"].empty()) about += " Right now: " + Short(f["CU"], 150);
+            if (known && !f["PE"].empty()) about += " Manner: " + Short(f["PE"], 200);
+            if (close && !f["HI"].empty()) about += " Their past, as far as you know: " + Short(f["HI"], 400);
+            if (close && !f["CU"].empty()) about += " Right now: " + Short(f["CU"], 150);
             if (!about.empty())
-                out += " ABOUT " + player->GetName() + ", THE PERSON TALKING TO YOU (what you know of them; bring it up "
-                       "only when it fits the conversation):" + about;
+                out += " ABOUT " + player->GetName() + ", THE PERSON TALKING TO YOU (" +
+                       std::string(known ? "what you know of them" : "a stranger to you: only what you can see") +
+                       "; bring it up only when it fits the conversation):" + about;
         }
     }
     return out.empty() ? out : out + " ";
