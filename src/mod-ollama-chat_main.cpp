@@ -7,6 +7,7 @@
 #include "mod-ollama-chat_rag.h"
 #include "mod-ollama-chat_rp.h"
 #include "mod-ollama-chat_memory.h"
+#include "mod-ollama-chat_standing.h"
 #include "Log.h"
 
 void Addmod_ollama_chat_coaScripts()
@@ -44,4 +45,5 @@ void Addmod_ollama_chat_coaScripts()
 
     // The world's memory, rumours, and creatures that talk.
     AddOllamaMemoryScripts();
+    AddOllamaStandingScripts();
 }

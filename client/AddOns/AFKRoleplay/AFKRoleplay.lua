@@ -8,18 +8,24 @@ local L = de and {
   none = "Kein Rollenspielbogen.", gone = "Nicht in Reichweite oder offline.", failed = "Konnte nicht geschrieben werden. Versuch es später noch einmal.",
   busy = "Die Sprach-KI ist gerade ausgelastet. Versuch es gleich noch einmal.", asking = "Frage den Bogen ab ...",
   saved = "Dein Bogen ist gespeichert. Bots, die mit dir sprechen, kennen ihn jetzt.", edit = "Mein Rollenspielbogen",
-  help = "/rp (Ziel) | /rp edit | /rp <Name>", nothing = "Du hast noch keinen Bogen. /rp edit legt ihn an.",
+  help = "/rp (Ziel) | /rp edit | /rp <Name> | /rp friends", nothing = "Du hast noch keinen Bogen. /rp edit legt ihn an.",
   smart = "SmartGen", smartTip = "Die KI schreibt einen Vorschlag. Was du selbst eingetragen hast, bleibt. Noch einmal klicken: neuer Vorschlag.",
   proposal = "Der Vorschlag ist da. Ändere, was du willst, und speichere.",
+  friends = "Bekannte", nobody = "Noch kennt dich niemand näher.", stranger = "kennt deinen Namen nicht", bot = "Bot", npc = "NPC",
+  ranks = { hostile = "Feindselig", unfriendly = "Abweisend", wary = "Misstrauisch", neutral = "Neutral", friendly = "Freundlich",
+            trusted = "Vertraut", ["close friend"] = "Eng befreundet" },
 } or {
   NA = "Name", TI = "Title", AG = "Age", HO = "Home", AP = "Looks", PE = "Manner", HI = "History", CU = "Right now",
   mine = "My sheet", save = "Save", cancel = "Cancel", writing = "Being written ... (this can take a minute)",
   none = "No roleplay sheet.", gone = "Out of reach or offline.", failed = "Could not be written. Try again later.",
   busy = "The language model is busy. Try again in a moment.", asking = "Asking for the sheet ...",
   saved = "Your sheet is saved. Bots who talk to you know it now.", edit = "My roleplay sheet",
-  help = "/rp (target) | /rp edit | /rp <name>", nothing = "You have no sheet yet. /rp edit makes one.",
+  help = "/rp (target) | /rp edit | /rp <name> | /rp friends", nothing = "You have no sheet yet. /rp edit makes one.",
   smart = "SmartGen", smartTip = "The AI writes a draft. What you wrote yourself stays. Click again for a new draft.",
   proposal = "The draft is here. Change what you like and save.",
+  friends = "Acquaintances", nobody = "Nobody knows you well yet.", stranger = "does not know your name", bot = "Bot", npc = "NPC",
+  ranks = { hostile = "Hostile", unfriendly = "Unfriendly", wary = "Wary", neutral = "Neutral", friendly = "Friendly",
+            trusted = "Trusted", ["close friend"] = "Close friend" },
 }
 local FIELDS = { "NA", "TI", "AG", "HO", "AP", "PE", "HI", "CU" }
 local MAX = { NA = 40, TI = 80, AG = 40, HO = 80, AP = 1200, PE = 1200, HI = 3000, CU = 300 }
@@ -232,6 +238,57 @@ function AFKRP_TakeSheet(sheet, smart, context)
   if smart then smartGen(context) end
 end
 
+-- ---------------------------------------------------------------- acquaintances: who knows you, and how they feel
+local bonds, bondRows = {}, {}
+local fr = CreateFrame("Frame", "AFKRP_Friends", UIParent)
+size(fr, 380, 440); fr:SetPoint("CENTER", 180, 40); fr:SetFrameStrata("DIALOG"); fr:Hide()
+fr:EnableMouse(true); fr:SetMovable(true); fr:RegisterForDrag("LeftButton")
+fr:SetScript("OnDragStart", fr.StartMoving); fr:SetScript("OnDragStop", fr.StopMovingOrSizing)
+backdrop(fr); tinsert(UISpecialFrames, "AFKRP_Friends")
+CreateFrame("Button", nil, fr, "UIPanelCloseButton"):SetPoint("TOPRIGHT", -6, -6)
+local frHead = fr:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); frHead:SetPoint("TOP", 0, -22); frHead:SetText(L.friends)
+local frScroll = CreateFrame("ScrollFrame", "AFKRP_FriendsScroll", fr, "UIPanelScrollFrameTemplate")
+frScroll:SetPoint("TOPLEFT", 22, -52); frScroll:SetPoint("BOTTOMRIGHT", -40, 22)
+local frChild = CreateFrame("Frame", nil, frScroll); size(frChild, 310, 10); frScroll:SetScrollChild(frChild)
+local frEmpty = frChild:CreateFontString(nil, "OVERLAY", "GameFontDisable"); frEmpty:SetPoint("TOPLEFT", 4, -4); frEmpty:SetText(L.nobody)
+
+-- the reputation bar's colours: red, orange, yellow, green
+local function barColor(score)
+  if score <= -300 then return 0.8, 0.13, 0.13 elseif score <= -100 then return 0.93, 0.4, 0.13
+  elseif score < 30 then return 0.9, 0.7, 0 else return 0, 0.6, 0.1 end
+end
+
+local function bondRow(i)
+  if bondRows[i] then return bondRows[i] end
+  local r = CreateFrame("Frame", nil, frChild); size(r, 310, 40); r:SetPoint("TOPLEFT", 0, -(i - 1) * 42)
+  r.name = r:CreateFontString(nil, "OVERLAY", "GameFontNormal"); r.name:SetPoint("TOPLEFT", 4, -2); r.name:SetJustifyH("LEFT")
+  r.note = r:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"); r.note:SetPoint("TOPRIGHT", -4, -4)
+  r.bar = CreateFrame("StatusBar", nil, r); size(r.bar, 300, 14); r.bar:SetPoint("TOPLEFT", 4, -20)
+  r.bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar"); r.bar:SetMinMaxValues(-500, 500)
+  local bg = r.bar:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetTexture(0, 0, 0, 0.5)
+  r.word = r.bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); r.word:SetPoint("CENTER")
+  bondRows[i] = r
+  return r
+end
+
+local function showBonds()
+  for _, r in ipairs(bondRows) do r:Hide() end
+  if #bonds == 0 then frEmpty:Show() else frEmpty:Hide() end
+  for i, b in ipairs(bonds) do
+    local r = bondRow(i)
+    r.name:SetText(b.name .. "  |cff888888(" .. (b.kind == "b" and L.bot or L.npc) .. ")|r")
+    r.note:SetText(b.known and "" or L.stranger)
+    r.bar:SetValue(b.score); r.bar:SetStatusBarColor(barColor(b.score))
+    r.word:SetText((L.ranks[b.rank] or b.rank) .. " (" .. b.score .. ")")
+    r:Show()
+  end
+  frChild:SetHeight(math.max(10, #bonds * 42))
+end
+
+local function openFriends()
+  fr:Show(); send("bonds\t")
+end
+
 -- ---------------------------------------------------------------- buttons, tooltip, messages
 local targetBtn = CreateFrame("Button", "AFKRP_TargetButton", TargetFrame, "UIPanelButtonTemplate")
 size(targetBtn, 34, 18); targetBtn:SetPoint("TOPLEFT", TargetFrame, "TOPLEFT", 6, -4); targetBtn:SetText("RP"); targetBtn:Hide()
@@ -275,6 +332,13 @@ local function onMessage(msg)
     if name == me() and edit:IsShown() and (state == "failed" or state == "busy") then say(L[state]) end
     if state == "done" or state == "bot" then titles[name] = sheets[name].f.TI or "" end
     if name == viewName then refresh() end
+  elseif cmd == "bl" then
+    wipe(bonds)
+  elseif cmd == "b" then
+    local kind, name, score, rank, known = strsplit("\t", rest, 5)
+    bonds[#bonds + 1] = { kind = kind, name = name or "?", score = tonumber(score) or 0, rank = rank or "neutral", known = known == "1" }
+  elseif cmd == "be" then
+    if fr:IsShown() then showBonds() end
   elseif cmd == "t" then
     local name, title = strsplit("\t", rest, 2)
     titles[name] = title or ""
@@ -305,6 +369,7 @@ SLASH_AFKROLEPLAY1 = "/rp"
 SlashCmdList.AFKROLEPLAY = function(input)
   input = (input or ""):match("^%s*(.-)%s*$")
   if input == "edit" then openEdit()
+  elseif input == "friends" or input == "bekannte" then openFriends()
   elseif input == "help" or input == "?" then say(L.help)
   elseif input ~= "" then open(input)
   elseif UnitIsPlayer("target") then open((UnitName("target")))

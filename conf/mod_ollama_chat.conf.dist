@@ -2133,3 +2133,21 @@ OllamaChat.NpcTalk.TaskChance = 25
 #                  also bring up what they heard of them.
 #     Default:     15
 OllamaChat.Memory.RumorChatter = 15
+
+#
+#    OllamaChat.Standing.Enable
+#    OllamaChat.Standing.Strangers
+#    OllamaChat.Standing.MoodStep
+#        Description: Standing. Every bot and creature a real player deals with keeps how it feels about them, from
+#                     -500 (hostile) through 0 (neutral) to +500 (close friend), and the bot or creature talks to them
+#                     accordingly: open and warm, or curt, guarded and unwilling to help. No extra model calls: the
+#                     summary that ends each conversation also rates how it left the partner feeling (-3 .. +3,
+#                     times MoodStep), and other modules add deeds (Personal Journey: a task done for a quest giver,
+#                     a letter). /rp friends (AFK Roleplay add-on) shows everyone the player knows, with a bar.
+#                     Strangers: a bot or creature that was never told the player's name does not use it; it learns
+#                     it from a whisper, from the player saying it with them in the target, or from a shared deed.
+#        Default:     1, 1, 12
+
+OllamaChat.Standing.Enable = 1
+OllamaChat.Standing.Strangers = 1
+OllamaChat.Standing.MoodStep = 12

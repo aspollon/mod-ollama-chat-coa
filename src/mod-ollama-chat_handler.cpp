@@ -2,6 +2,7 @@
 #include "mod-ollama-chat_coa.h"
 #include "mod-ollama-chat_lore.h"
 #include "mod-ollama-chat_bonds.h"
+#include "mod-ollama-chat_standing.h"
 #include "mod-ollama-chat_presence.h"
 #include "mod-ollama-chat_hygiene.h"
 #include "Language.h"
@@ -2180,6 +2181,9 @@ std::string OllamaDescribeSituation(Player* bot, Player* player)
         const std::string mem = Memory_Section(bot, player, "");
         if (!mem.empty())
             out += "\n" + mem;
+        const std::string stand = Standing_PromptLine(player, "b" + std::to_string(bot->GetGUID().GetCounter()));
+        if (!stand.empty())
+            out += "\n" + stand;
     }
     return out;
 }
@@ -2227,6 +2231,12 @@ namespace
                 out += " " + player->GetName() + " is standing in front of you.";
             else if (d < 30.0f)
                 out += " " + player->GetName() + " is a few steps away.";
+        }
+        if (player && player != bot)
+        {
+            const std::string stand = Standing_PromptLine(player, "b" + std::to_string(bot->GetGUID().GetCounter()));
+            if (!stand.empty())
+                out += " " + stand;
         }
 
         return out;

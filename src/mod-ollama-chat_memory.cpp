@@ -15,6 +15,7 @@
  */
 
 #include "mod-ollama-chat_memory.h"
+#include "mod-ollama-chat_standing.h"
 #include "mod-ollama-chat_api.h"
 #include "mod-ollama-chat_config.h"
 #include "mod-ollama-chat_dispatch.h"
@@ -268,8 +269,11 @@ namespace
                 std::string name = p ? std::string(p->GetName()) : std::string("the traveller");
                 std::string prompt = "Here is a conversation in World of Warcraft between " + name + " and " + s.partnerName + ":\n\n" + talk +
                     "\nSum it up in one sentence, in English, in the third person and past tense, the way people would retell it "
-                    "(\"" + name + " talked with " + s.partnerName + " about ...\"). Name what was talked of. Then rate how "
-                    "memorable it is from 1 (small talk) to 6 (a matter of weight). Answer exactly in the form: <number>|<sentence>";
+                    "(\"" + name + " talked with " + s.partnerName + " about ...\"). Name what was talked of, and how it went if "
+                    "it was not plain. Rate how memorable it is from 1 (small talk) to 6 (a matter of weight); how it left " +
+                    s.partnerName + " feeling about " + name + ", from -3 (insulted, threatened, cheated) through 0 (plain) to 3 "
+                    "(warmly, grateful); and 1 if " + name + " told their name, else 0. Answer exactly in the form: "
+                    "<memorable>|<feeling>|<named>|<sentence>";
                 Summary base{ s.player, s.partner, s.partnerName, s.entry, false, "" };
                 OllamaDispatch_SubmitJob([prompt, base]()
                 {
@@ -298,17 +302,23 @@ namespace
             if (!p || !s.ok)
                 continue;
             std::string t = s.text;
-            size_t bar = t.find('|');
-            uint8 imp = 2;
-            if (bar != std::string::npos)
+            // <memorable>|<feeling>|<named>|<sentence>; an older or loose answer may carry only the first
+            std::vector<int> nums;
+            for (size_t bar = t.find('|'); bar != std::string::npos && nums.size() < 3; bar = t.find('|'))
             {
                 std::string num;
+                bool neg = false;
                 for (char ch : t.substr(0, bar))
                     if (std::isdigit((unsigned char)ch))
                         num += ch;
-                imp = uint8(std::clamp(num.empty() ? 2 : std::atoi(num.c_str()), 1, 6));
+                    else if (ch == '-' && num.empty())
+                        neg = true;
+                nums.push_back(num.empty() ? 0 : (neg ? -1 : 1) * std::atoi(num.c_str()));
                 t = t.substr(bar + 1);
             }
+            uint8 imp = uint8(std::clamp(nums.empty() || !nums[0] ? 2 : nums[0], 1, 6));
+            if (nums.size() >= 3 && !s.partner.empty())
+                Standing_Conversation(p, s.partner, s.partnerName, nums[1], nums[2] == 1);
             while (!t.empty() && (std::isspace((unsigned char)t.front()) || t.front() == '"'))
                 t.erase(t.begin());
             while (!t.empty() && (std::isspace((unsigned char)t.back()) || t.back() == '"'))
@@ -471,6 +481,9 @@ namespace
         std::string mem = RecallFor(p->GetGUID().GetCounter(), c, "n" + std::to_string(c->GetEntry()), said, g_mc.promptFacts);
         if (!mem.empty())
             prompt += "\n\nWhat you know of " + name + ":\n" + mem;
+        std::string const stand = Standing_PromptLine(p, "n" + std::to_string(c->GetEntry()));
+        if (!stand.empty())
+            prompt += "\n" + stand;
         if (!t.lines.empty())
         {
             prompt += "\nYour talk so far:\n";
@@ -729,6 +742,10 @@ namespace
             CoaChatBridge::Recorder() = [](Player* p, uint32_t npcEntry, std::string const& what, uint8_t importance)
             {
                 Store(p, npcEntry ? "n" + std::to_string(npcEntry) : "", nullptr, what, importance);
+            };
+            CoaChatBridge::PartnerRecaller() = [](Player* p, std::string const& partner, std::string const& about, uint32_t maxFacts)
+            {
+                return p ? RecallFor(p->GetGUID().GetCounter(), p, partner, about, maxFacts) : std::string();
             };
             CoaChatBridge::Recaller() = [](Player* p, uint32_t npcEntry, std::string const& about, uint32_t maxFacts)
             {

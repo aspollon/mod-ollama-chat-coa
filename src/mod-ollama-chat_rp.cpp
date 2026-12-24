@@ -1,4 +1,5 @@
 #include "mod-ollama-chat_rp.h"
+#include "mod-ollama-chat_standing.h"
 #include "mod-ollama-chat_api.h"
 #include "mod-ollama-chat_coa.h"
 #include "mod-ollama-chat_config.h"
@@ -408,6 +409,11 @@ namespace
         std::vector<std::string> p = Split(body, 6);
         std::string const& cmd = p[0];
 
+        if (cmd == "bonds")
+        {
+            Standing_SendList(player);
+            return;
+        }
         if ((cmd == "get" || cmd == "peek") && p.size() >= 2)
         {
             std::string const& name = p[1];
