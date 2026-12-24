@@ -86,7 +86,7 @@ namespace
     std::vector<GlueAsk> g_glueAsks;
     std::unordered_set<uint32_t> g_gluePending;                         // accounts waiting, world thread
     constexpr uint16_t GLUE_CMSG = 0x002;   // CMSG_DBLOOKUP: never handled, below CoA's extension range
-    constexpr uint16_t GLUE_SMSG = 0x6E8;   // free in CoA's table; the glue handler reads it
+    constexpr uint16_t GLUE_SMSG = 0x6E0;   // free in CoA's table (0x6E8 is its Aura137); the glue handler reads it
 
     void GlueReply(WorldSession* session, std::string const& state, Sheet const* sheet = nullptr)
     {
