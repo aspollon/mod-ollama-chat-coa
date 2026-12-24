@@ -757,6 +757,32 @@ bool Rp_SheetFirst(Player* bot, std::function<void()> then)
     return true;
 }
 
+std::string Rp_AboutPlayer(Player* player, std::string const& partner)
+{
+    if (!g_inChat || !player)
+        return std::string();
+    auto theirs = g_sheets.find(player->GetGUID().GetRawValue());
+    if (theirs == g_sheets.end() || theirs->second.bot)
+        return std::string();
+    auto& f = theirs->second.f;
+    // a stranger sees only what is in front of it; the rest comes with knowing them, the past with liking them
+    bool const known = Standing_KnowsName(player, partner), close = known && Standing_Of(player, partner) >= 30;
+    std::string about;
+    if (known && !f["NA"].empty()) about += " Calls themselves " + Short(f["NA"], 40) + ".";
+    if (known && !f["TI"].empty()) about += " Known as: " + Short(f["TI"], 80) + ".";
+    if (!f["AG"].empty()) about += " Looks about: " + Short(f["AG"], 40) + ".";
+    if (known && !f["HO"].empty()) about += " From: " + Short(f["HO"], 80) + ".";
+    if (!f["AP"].empty()) about += " Looks: " + Short(f["AP"], 300);
+    if (known && !f["PE"].empty()) about += " Manner: " + Short(f["PE"], 200);
+    if (close && !f["HI"].empty()) about += " Their past, as far as you know: " + Short(f["HI"], 400);
+    if (close && !f["CU"].empty()) about += " Right now: " + Short(f["CU"], 150);
+    if (about.empty())
+        return std::string();
+    return " ABOUT " + player->GetName() + ", THE PERSON TALKING TO YOU (" +
+           std::string(known ? "what you know of them" : "a stranger to you: only what you can see") +
+           "; bring it up only when it fits the conversation):" + about;
+}
+
 std::string Rp_PromptSection(Player* bot, Player* player)
 {
     if (!g_inChat || !bot)
@@ -771,29 +797,7 @@ std::string Rp_PromptSection(Player* bot, Player* player)
                (f["CU"].empty() ? std::string() : " Right now: " + Short(f["CU"], 150));
     }
     if (player && player != bot)
-    {
-        auto theirs = g_sheets.find(player->GetGUID().GetRawValue());
-        if (theirs != g_sheets.end() && !theirs->second.bot)
-        {
-            auto& f = theirs->second.f;
-            // a stranger sees only what is in front of it; the rest comes with knowing them, the past with liking them
-            std::string const partner = "b" + std::to_string(bot->GetGUID().GetCounter());
-            bool const known = Standing_KnowsName(player, partner), close = known && Standing_Of(player, partner) >= 30;
-            std::string about;
-            if (known && !f["NA"].empty()) about += " Calls themselves " + Short(f["NA"], 40) + ".";
-            if (known && !f["TI"].empty()) about += " Known as: " + Short(f["TI"], 80) + ".";
-            if (!f["AG"].empty()) about += " Looks about: " + Short(f["AG"], 40) + ".";
-            if (known && !f["HO"].empty()) about += " From: " + Short(f["HO"], 80) + ".";
-            if (!f["AP"].empty()) about += " Looks: " + Short(f["AP"], 300);
-            if (known && !f["PE"].empty()) about += " Manner: " + Short(f["PE"], 200);
-            if (close && !f["HI"].empty()) about += " Their past, as far as you know: " + Short(f["HI"], 400);
-            if (close && !f["CU"].empty()) about += " Right now: " + Short(f["CU"], 150);
-            if (!about.empty())
-                out += " ABOUT " + player->GetName() + ", THE PERSON TALKING TO YOU (" +
-                       std::string(known ? "what you know of them" : "a stranger to you: only what you can see") +
-                       "; bring it up only when it fits the conversation):" + about;
-        }
-    }
+        out += Rp_AboutPlayer(player, "b" + std::to_string(bot->GetGUID().GetCounter()));
     return out.empty() ? out : out + " ";
 }
 

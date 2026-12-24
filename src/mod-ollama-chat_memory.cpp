@@ -16,6 +16,7 @@
 
 #include "mod-ollama-chat_memory.h"
 #include "mod-ollama-chat_standing.h"
+#include "mod-ollama-chat_rp.h"
 #include "mod-ollama-chat_api.h"
 #include "mod-ollama-chat_config.h"
 #include "mod-ollama-chat_dispatch.h"
@@ -484,6 +485,9 @@ namespace
         std::string const stand = Standing_PromptLine(p, "n" + std::to_string(c->GetEntry()));
         if (!stand.empty())
             prompt += "\n" + stand;
+        std::string const sheet = Rp_AboutPlayer(p, "n" + std::to_string(c->GetEntry()));
+        if (!sheet.empty())
+            prompt += "\n" + sheet;
         if (!t.lines.empty())
         {
             prompt += "\nYour talk so far:\n";

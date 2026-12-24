@@ -16,6 +16,8 @@ void Rp_Update(uint32_t diff);
 // The creation screen's SmartGen (CoA64 glue packets): registers its server script.
 void Rp_RegisterGlue();
 std::string Rp_PromptSection(Player* bot, Player* player);
+// What a bot or creature (`partner`: "b<guid>" / "n<entry>") knows of a player's sheet: a stranger only what it sees.
+std::string Rp_AboutPlayer(Player* player, std::string const& partner);
 // Forgets the sheets the language model wrote, for one bot by name or for all ("all"); they are written again when
 // asked for or near a player. Players' own sheets stay. Returns how many were removed.
 uint32_t Rp_ResetBotSheets(std::string const& name);
