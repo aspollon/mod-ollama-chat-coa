@@ -14,6 +14,7 @@
  * World thread for everything that touches a Player, Creature or Map; the workers only run QueryOllama.
  */
 
+#include "mod-ollama-chat_npcnames.h"
 #include "mod-ollama-chat_memory.h"
 #include "mod-ollama-chat_standing.h"
 #include "mod-ollama-chat_rp.h"
@@ -449,8 +450,10 @@ namespace
         if (AreaTableEntry const* z = sAreaTableStore.LookupEntry(c->GetZoneId()))
             zone = z->area_name[0];
         std::string role = RoleOf(c);
-        std::string out = "You are " + std::string(c->GetName());
-        if (!sub.empty())
+        std::string out = "You are " + Npc_Name(c);
+        if (Npc_Generic(c))
+            out += ", one of the " + std::string(c->GetName()) + "s";   // "Brogan Stonehelm, one of the Coldridge Mountaineers"
+        else if (!sub.empty())
             out += ", " + sub;
         out += ", " + std::string(female ? "a woman" : "a man");
         if (!race.empty())
@@ -479,13 +482,13 @@ namespace
             return;
         std::string name = p->GetName();
         std::string prompt = Persona(p, c);
-        std::string mem = RecallFor(p->GetGUID().GetCounter(), c, "n" + std::to_string(c->GetEntry()), said, g_mc.promptFacts);
+        std::string mem = RecallFor(p->GetGUID().GetCounter(), c, Npc_Key(c), said, g_mc.promptFacts);
         if (!mem.empty())
             prompt += "\n\nWhat you know of " + name + ":\n" + mem;
-        std::string const stand = Standing_PromptLine(p, "n" + std::to_string(c->GetEntry()));
+        std::string const stand = Standing_PromptLine(p, Npc_Key(c));
         if (!stand.empty())
             prompt += "\n" + stand;
-        std::string const sheet = Rp_AboutPlayer(p, "n" + std::to_string(c->GetEntry()));
+        std::string const sheet = Rp_AboutPlayer(p, Npc_Key(c));
         if (!sheet.empty())
             prompt += "\n" + sheet;
         if (!t.lines.empty())
@@ -584,14 +587,16 @@ namespace
             c->SetFacingToObject(p);
             c->PauseMovement(20000);
             c->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
-            c->Say(text, LANG_UNIVERSAL, p);
+            Npc_Say(c, text, p);
+            Standing_Add(p, Npc_Key(c), Npc_Name(c), 0);   // met: the add-on may show their name now
+            Npc_SendName(p, c);
             if (!r.said.empty())
                 t.lines.push_back(std::string(p->GetName()) + ": " + r.said);
-            t.lines.push_back(std::string(c->GetName()) + ": " + text);
+            t.lines.push_back(Npc_Name(c) + ": " + text);
             while (t.lines.size() > 10)
                 t.lines.pop_front();
             t.last = GameTime::GetGameTime().count();
-            Note(p, "n" + std::to_string(c->GetEntry()), c->GetName(), c->GetEntry(), c, r.said, text);
+            Note(p, Npc_Key(c), Npc_Name(c), c->GetEntry(), c, r.said, text);
             if (!kind.empty() && !ask.empty())
                 CoaChatBridge::OfferTask(p, c, kind, Clean(ask, ""));
         }

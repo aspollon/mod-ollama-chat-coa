@@ -10,6 +10,8 @@ class Player;
 // the player's name. `partner`: "b<bot guid>" or "n<creature entry>", the world's memory's keys. World thread.
 int32_t Standing_Of(Player* p, std::string const& partner);
 bool Standing_KnowsName(Player* p, std::string const& partner);
+// the player has met the partner at all (talked, or took a task from them)
+bool Standing_Met(Player* p, std::string const& partner);
 void Standing_Add(Player* p, std::string const& partner, std::string const& name, int32_t delta);
 // the player told the partner who they are
 void Standing_Introduce(Player* p, std::string const& partner, std::string const& name);

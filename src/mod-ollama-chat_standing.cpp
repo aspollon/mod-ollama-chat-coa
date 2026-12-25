@@ -1,3 +1,4 @@
+#include "mod-ollama-chat_npcnames.h"
 #include "mod-ollama-chat_standing.h"
 #include "CoaChatBridge.h"
 #include "mod-ollama-chat_world.h"
@@ -106,6 +107,12 @@ namespace
             CreatureTemplate const* t = sObjectMgr->GetCreatureTemplate(id);
             return std::string("\t") + (t ? t->SubName : "") + "\t";
         }
+        if (partner[0] == 's')   // a townsperson with a name of their own: their kind as trade, and where they stand
+        {
+            std::string d = Npc_DescribeSpawn(id);
+            size_t tab = d.find('\t');
+            return "\t" + d.substr(0, tab) + "\t" + (tab == std::string::npos ? "" : d.substr(tab + 1));
+        }
         ObjectGuid const guid = ObjectGuid::Create<HighGuid::Player>(id);
         CharacterCacheEntry const* e = sCharacterCache->GetCharacterCacheByGuid(guid);
         if (!e)
@@ -145,6 +152,12 @@ bool Standing_KnowsName(Player* p, std::string const& partner)
         return false;
     auto b = it->second.find(partner);
     return b != it->second.end() && b->second.known;
+}
+
+bool Standing_Met(Player* p, std::string const& partner)
+{
+    auto it = g_stBonds.find(p ? p->GetGUID().GetCounter() : 0);
+    return it != g_stBonds.end() && it->second.count(partner) != 0;
 }
 
 void Standing_Add(Player* p, std::string const& partner, std::string const& name, int32_t delta)
@@ -209,11 +222,15 @@ void Standing_SendList(Player* p)
     if (it != g_stBonds.end())
         for (auto const& [partner, b] : it->second)
             if (!b.name.empty() && (b.known || b.score))
+            {
+                bool online = partner[0] == 'b' &&
+                    ObjectAccessor::FindConnectedPlayer(ObjectGuid::Create<HighGuid::Player>(uint32(std::strtoul(partner.c_str() + 1, nullptr, 10))));
                 rows.push_back({ b.last, std::string(1, partner[0]) + "\t" + b.name + "\t" + std::to_string(b.score) + "\t" +
-                                 StRankOf(b.score).word + "\t" + (b.known ? "1" : "0") + "\t" + StWho(partner) });
+                                 StRankOf(b.score).word + "\t" + (b.known ? "1" : "0") + "\t" + StWho(partner) + "\t" + (online ? "1" : "0") });
+            }
     std::sort(rows.begin(), rows.end(), [](auto const& a, auto const& b) { return a.first > b.first; });
-    if (rows.size() > 60)
-        rows.resize(60);
+    if (rows.size() > 300)
+        rows.resize(300);
     StSend(p, "bl\t");   // the list starts over
     for (auto const& r : rows)
         StSend(p, "b\t" + r.second);
@@ -278,7 +295,7 @@ namespace
                         Standing_Introduce(player, "b" + std::to_string(bot->GetGUID().GetCounter()), bot->GetName());
                 }
                 else if (Creature* c = t->ToCreature())
-                    Standing_Introduce(player, "n" + std::to_string(c->GetEntry()), c->GetName());
+                    Standing_Introduce(player, Npc_Key(c), Npc_Name(c));
             }
             return true;
         }

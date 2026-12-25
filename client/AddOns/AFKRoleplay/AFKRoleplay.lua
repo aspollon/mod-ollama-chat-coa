@@ -12,6 +12,7 @@ local L = de and {
   smart = "SmartGen", smartTip = "Die KI schreibt einen Vorschlag. Was du selbst eingetragen hast, bleibt. Noch einmal klicken: neuer Vorschlag.",
   proposal = "Der Vorschlag ist da. Ändere, was du willst, und speichere.",
   friends = "Bekannte", nobody = "Noch kennt dich niemand näher.", stranger = "kennt deinen Namen nicht", bot = "Bot", npc = "NPC",
+  bots = "Bots", npcs = "NPCs", offline = "Offline zeigen", search = "Suchen", online = "online", off = "offline", elsewhere = "Unterwegs",
   ranks = { hostile = "Feindselig", unfriendly = "Abweisend", wary = "Misstrauisch", neutral = "Neutral", friendly = "Freundlich",
             trusted = "Vertraut", ["close friend"] = "Eng befreundet" },
 } or {
@@ -24,6 +25,7 @@ local L = de and {
   smart = "SmartGen", smartTip = "The AI writes a draft. What you wrote yourself stays. Click again for a new draft.",
   proposal = "The draft is here. Change what you like and save.",
   friends = "Acquaintances", nobody = "Nobody knows you well yet.", stranger = "does not know your name", bot = "Bot", npc = "NPC",
+  bots = "Bots", npcs = "NPCs", offline = "Show offline", search = "Search", online = "online", off = "offline", elsewhere = "Elsewhere",
   ranks = { hostile = "Hostile", unfriendly = "Unfriendly", wary = "Wary", neutral = "Neutral", friendly = "Friendly",
             trusted = "Trusted", ["close friend"] = "Close friend" },
 }
@@ -240,17 +242,41 @@ end
 
 -- ---------------------------------------------------------------- acquaintances: who knows you, and how they feel
 local bonds, bondRows = {}, {}
+local tab, filter = "b", ""
 local fr = CreateFrame("Frame", "AFKRP_Friends", UIParent)
-size(fr, 380, 440); fr:SetPoint("CENTER", 180, 40); fr:SetFrameStrata("DIALOG"); fr:Hide()
+size(fr, 380, 480); fr:SetPoint("CENTER", 180, 40); fr:SetFrameStrata("DIALOG"); fr:Hide()
 fr:EnableMouse(true); fr:SetMovable(true); fr:RegisterForDrag("LeftButton")
 fr:SetScript("OnDragStart", fr.StartMoving); fr:SetScript("OnDragStop", fr.StopMovingOrSizing)
 backdrop(fr); tinsert(UISpecialFrames, "AFKRP_Friends")
 CreateFrame("Button", nil, fr, "UIPanelCloseButton"):SetPoint("TOPRIGHT", -6, -6)
 local frHead = fr:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); frHead:SetPoint("TOP", 0, -22); frHead:SetText(L.friends)
 local frScroll = CreateFrame("ScrollFrame", "AFKRP_FriendsScroll", fr, "UIPanelScrollFrameTemplate")
-frScroll:SetPoint("TOPLEFT", 22, -52); frScroll:SetPoint("BOTTOMRIGHT", -40, 22)
+frScroll:SetPoint("TOPLEFT", 22, -104); frScroll:SetPoint("BOTTOMRIGHT", -40, 22)
 local frChild = CreateFrame("Frame", nil, frScroll); size(frChild, 310, 10); frScroll:SetScrollChild(frChild)
 local frEmpty = frChild:CreateFontString(nil, "OVERLAY", "GameFontDisable"); frEmpty:SetPoint("TOPLEFT", 4, -4); frEmpty:SetText(L.nobody)
+local showBonds
+
+-- two tabs (bots, townsfolk), a search box, and for bots whether to list those who are away
+local tabs = {}
+local function tabButton(key, label, x)
+  local b = CreateFrame("Button", nil, fr, "UIPanelButtonTemplate")
+  size(b, 90, 22); b:SetPoint("TOPLEFT", x, -48); b:SetText(label)
+  b:SetScript("OnClick", function() tab = key; showBonds() end)
+  tabs[key] = b
+end
+tabButton("b", L.bots, 22); tabButton("n", L.npcs, 116)
+local offBox = CreateFrame("CheckButton", nil, fr, "UICheckButtonTemplate"); size(offBox, 22, 22); offBox:SetPoint("TOPLEFT", 214, -48)
+local offText = offBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); offText:SetPoint("LEFT", offBox, "RIGHT", 2, 0); offText:SetText(L.offline)
+offBox:SetScript("OnClick", function(self) AFKRoleplayDB.showOffline = self:GetChecked() and true or false; showBonds() end)
+local searchBox = CreateFrame("EditBox", "AFKRP_FriendsSearch", fr, "InputBoxTemplate")
+size(searchBox, 300, 20); searchBox:SetPoint("TOPLEFT", 30, -76); searchBox:SetAutoFocus(false)
+local searchHint = searchBox:CreateFontString(nil, "OVERLAY", "GameFontDisable"); searchHint:SetPoint("LEFT", 4, 0); searchHint:SetText(L.search)
+searchBox:SetScript("OnTextChanged", function(self)
+  filter = (self:GetText() or ""):lower()
+  if filter == "" then searchHint:Show() else searchHint:Hide() end
+  showBonds()
+end)
+searchBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 
 -- the reputation bar's colours: red, orange, yellow, green
 local function barColor(score)
@@ -260,7 +286,7 @@ end
 
 local function bondRow(i)
   if bondRows[i] then return bondRows[i] end
-  local r = CreateFrame("Button", nil, frChild); size(r, 310, 54); r:SetPoint("TOPLEFT", 0, -(i - 1) * 56)
+  local r = CreateFrame("Button", nil, frChild); size(r, 310, 54)
   r:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
   -- a bot's name opens its sheet
   r:SetScript("OnClick", function(self) if self.bond and self.bond.kind == "b" then open(self.bond.name) end end)
@@ -275,26 +301,76 @@ local function bondRow(i)
   return r
 end
 
-local function showBonds()
+local function matches(b)
+  if filter == "" then return true end
+  for _, v in ipairs({ b.name, b.cls, b.race, b.side }) do
+    if v and v:lower():find(filter, 1, true) then return true end
+  end
+  return false
+end
+
+showBonds = function()
+  for k, b in pairs(tabs) do if k == tab then b:LockHighlight() else b:UnlockHighlight() end end
+  if tab == "b" then offBox:Show() else offBox:Hide() end
+  offBox:SetChecked(AFKRoleplayDB.showOffline)
+  local list = {}
+  for _, b in ipairs(bonds) do
+    local isBot = b.kind == "b"
+    if (tab == "b") == isBot and matches(b) and (not isBot or b.online or AFKRoleplayDB.showOffline) then list[#list + 1] = b end
+  end
+  if tab == "b" then   -- online first, then by name
+    table.sort(list, function(a, c) if a.online ~= c.online then return a.online end return a.name < c.name end)
+  else   -- townsfolk grouped by where they live
+    table.sort(list, function(a, c) local za, zc = a.zone or "", c.zone or ""; if za ~= zc then return za < zc end return a.name < c.name end)
+  end
   for _, r in ipairs(bondRows) do r:Hide() end
-  if #bonds == 0 then frEmpty:Show() else frEmpty:Hide() end
-  for i, b in ipairs(bonds) do
+  if #list == 0 then frEmpty:Show() else frEmpty:Hide() end
+  local y, zone = 0, nil
+  for i, b in ipairs(list) do
     local r = bondRow(i)
     r.bond = b
-    r.name:SetText(b.name .. "  |cff888888(" .. (b.kind == "b" and L.bot or L.npc) .. ")|r")
-    local side = b.side == "Alliance" and "|cff4a8cff" .. FACTION_ALLIANCE .. "|r" or b.side == "Horde" and "|cffe03030" .. FACTION_HORDE .. "|r" or ""
-    local who = strtrim((b.race or "") .. " " .. (b.cls or ""))
-    r.who:SetText(who .. ((who ~= "" and side ~= "") and " - " or "") .. side)
+    if tab == "n" and b.zone ~= zone then   -- a zone heading above the first of each zone
+      zone = b.zone
+      r.head = r.head or r:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+      r.head:SetPoint("BOTTOMLEFT", r, "TOPLEFT", 2, 2); r.head:SetText("|cffd0a060" .. (zone ~= "" and zone or L.elsewhere) .. "|r"); r.head:Show()
+      y = y + 16
+    elseif r.head then r.head:Hide() end
+    r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -y); y = y + 56
+    if b.kind == "b" then
+      r.name:SetText((b.online and b.name or "|cff808080" .. b.name .. "|r") .. "  " ..
+                     (b.online and "|cff40ff40" .. L.online .. "|r" or "|cff808080" .. L.off .. "|r"))
+      local side = b.side == "Alliance" and "|cff4a8cff" .. FACTION_ALLIANCE .. "|r" or b.side == "Horde" and "|cffe03030" .. FACTION_HORDE .. "|r" or ""
+      local who = strtrim((b.race or "") .. " " .. (b.cls or ""))
+      r.who:SetText(who .. ((who ~= "" and side ~= "") and " - " or "") .. side)
+    else
+      r.name:SetText(b.name)
+      r.who:SetText(b.cls ~= "" and b.cls ~= b.name and "<" .. b.cls .. ">" or "")
+    end
     r.note:SetText(b.known and "" or L.stranger)
     r.bar:SetValue(b.score); r.bar:SetStatusBarColor(barColor(b.score))
     r.word:SetText((L.ranks[b.rank] or b.rank) .. " (" .. b.score .. ")")
     r:Show()
   end
-  frChild:SetHeight(math.max(10, #bonds * 56))
+  frChild:SetHeight(math.max(10, y))
 end
 
 local function openFriends()
   fr:Show(); send("bonds\t")
+end
+
+-- ---------------------------------------------------------------- townsfolk's own names
+-- The realm names the many "Coldridge Mountaineers" one by one; once you met one (talked, took a task), the exe
+-- shows that name over their head with the kind below as title (AFKSetUnitName needs CoA64 0.7.26 or newer).
+local named, asked = {}, {}
+local function setName(guid, name, kind)
+  named[guid] = name
+  if AFKSetUnitName then AFKSetUnitName(guid, name, kind or "") end
+end
+local function askName(unit)
+  if not unit or UnitIsPlayer(unit) or UnitPlayerControlled(unit) then return end
+  local guid = UnitGUID(unit)
+  if not guid or named[guid] or (asked[guid] and GetTime() - asked[guid] < 120) then return end
+  asked[guid] = GetTime(); send("nm\t" .. guid)
 end
 
 -- ---------------------------------------------------------------- buttons, tooltip, messages
@@ -343,6 +419,7 @@ end
 
 GameTooltip:HookScript("OnTooltipSetUnit", function(self)
   local _, unit = self:GetUnit()
+  if unit and not UnitIsPlayer(unit) then askName(unit) end
   if not unit or not UnitIsPlayer(unit) then return end
   local name = UnitName(unit)
   if not name then return end
@@ -375,9 +452,14 @@ local function onMessage(msg)
   elseif cmd == "bl" then
     wipe(bonds)
   elseif cmd == "b" then
-    local kind, name, score, rank, known, race, cls, side = strsplit("\t", rest, 8)
+    local kind, name, score, rank, known, race, cls, side, online = strsplit("\t", rest, 9)
+    -- townsfolk send their kind where a bot has its class, and their zone where a bot has its side
     bonds[#bonds + 1] = { kind = kind, name = name or "?", score = tonumber(score) or 0, rank = rank or "neutral", known = known == "1",
-                          race = race, cls = cls, side = side }
+                          race = race, cls = cls or "", side = side, online = online == "1",
+                          zone = kind ~= "b" and (side or "") or nil }
+  elseif cmd == "nm" then
+    local guid, name, kind = strsplit("\t", rest, 3)
+    if guid and name and name ~= "" then setName(guid, name, kind) end
   elseif cmd == "be" then
     if fr:IsShown() then showBonds() end
   elseif cmd == "t" then
@@ -388,7 +470,7 @@ end
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("ADDON_LOADED"); ev:RegisterEvent("CHAT_MSG_ADDON"); ev:RegisterEvent("PLAYER_TARGET_CHANGED")
-ev:RegisterEvent("PLAYER_ENTERING_WORLD")
+ev:RegisterEvent("PLAYER_ENTERING_WORLD"); ev:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
 local uploaded = false
 ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
   if event == "ADDON_LOADED" then
@@ -398,6 +480,9 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
     if a1 == PREFIX and a3 == "WHISPER" and a4 == me() then onMessage(a2) end
   elseif event == "PLAYER_TARGET_CHANGED" then
     if UnitIsPlayer("target") then targetBtn:Show() else targetBtn:Hide() end
+    askName("target")
+  elseif event == "UPDATE_MOUSEOVER_UNIT" then
+    askName("mouseover")
   elseif event == "PLAYER_ENTERING_WORLD" and not uploaded then
     uploaded = true
     if InspectFrame then addInspectButton() end

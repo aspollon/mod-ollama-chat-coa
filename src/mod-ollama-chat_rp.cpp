@@ -1,3 +1,4 @@
+#include "mod-ollama-chat_npcnames.h"
 #include "mod-ollama-chat_rp.h"
 #include "mod-ollama-chat_standing.h"
 #include "mod-ollama-chat_api.h"
@@ -412,6 +413,11 @@ namespace
         if (cmd == "bonds")
         {
             Standing_SendList(player);
+            return;
+        }
+        if (cmd == "nm" && p.size() >= 2)
+        {
+            Npc_AnswerName(player, p[1]);
             return;
         }
         if ((cmd == "get" || cmd == "peek") && p.size() >= 2)

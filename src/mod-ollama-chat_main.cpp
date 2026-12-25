@@ -1,3 +1,4 @@
+#include "mod-ollama-chat_npcnames.h"
 #include "mod-ollama-chat_config.h"
 #include "mod-ollama-chat_handler.h"
 #include "mod-ollama-chat_random.h"
@@ -46,4 +47,5 @@ void Addmod_ollama_chat_coaScripts()
     // The world's memory, rumours, and creatures that talk.
     AddOllamaMemoryScripts();
     AddOllamaStandingScripts();
+    AddOllamaNpcNameScripts();
 }
