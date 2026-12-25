@@ -11,11 +11,17 @@
 #include "Player.h"
 #include "ScriptMgr.h"
 #include "ObjectAccessor.h"
+#include "mod-ollama-chat_world.h"
+#include "GridNotifiersImpl.h"
+#include "GridNotifiers.h"
+#include "CellImpl.h"
 #include "World.h"
 #include "WorldPacket.h"
 
 #include <algorithm>
 #include <cstdio>
+#include <list>
+#include <unordered_set>
 #include <cstdlib>
 #include <unordered_map>
 #include <vector>
@@ -142,10 +148,67 @@ void Npc_AnswerName(Player* p, std::string const& guidHex)
 
 namespace
 {
+    // GUIDs whose names each player's client was told this session: met townsfolk are announced once they come near,
+    // so their names stand over their heads without hovering over each of them first
+    std::unordered_map<uint32_t, std::unordered_set<uint64_t>> g_told;
+    uint32_t g_tellTimer = 0;
+    constexpr float TELL_RANGE = 100.0f;
+    constexpr uint32_t TELL_EVERY_MS = 3000;
+    constexpr size_t TELL_MAX = 25;   // per player and round: a town full of met townsfolk arrives over a few seconds
+
+    struct GenericNearby
+    {
+        GenericNearby(WorldObject const* obj, float range) : _obj(obj), _range(range) { }
+        bool operator()(Creature* c) const { return c && _obj->IsWithinDistInMap(c, _range) && Npc_Generic(c); }
+        WorldObject const* _obj;
+        float _range;
+    };
+
+    void TellNearby(Player* p)
+    {
+        std::list<Creature*> near;
+        GenericNearby check(p, TELL_RANGE);
+        Acore::CreatureListSearcher<GenericNearby> searcher(p, near, check);
+        Cell::VisitObjects(p, searcher, TELL_RANGE);
+        auto& told = g_told[p->GetGUID().GetCounter()];
+        size_t sent = 0;
+        for (Creature* c : near)
+        {
+            uint64_t raw = c->GetGUID().GetRawValue();
+            if (told.count(raw) || !Standing_Met(p, Npc_Key(c)))
+                continue;
+            told.insert(raw);
+            Npc_SendName(p, c);
+            if (++sent >= TELL_MAX)
+                break;
+        }
+    }
+
+    class OllamaNpcNamesPlayer : public PlayerScript
+    {
+    public:
+        OllamaNpcNamesPlayer() : PlayerScript("OllamaNpcNamesPlayer", { PLAYERHOOK_ON_LOGIN, PLAYERHOOK_ON_LOGOUT }) { }
+        // a new session: the client's names are gone
+        void OnPlayerLogin(Player* p) override { g_told.erase(p->GetGUID().GetCounter()); }
+        void OnPlayerLogout(Player* p) override { g_told.erase(p->GetGUID().GetCounter()); }
+    };
+
     class OllamaNpcNamesWorld : public WorldScript
     {
     public:
-        OllamaNpcNamesWorld() : WorldScript("OllamaNpcNamesWorld", { WORLDHOOK_ON_STARTUP }) { }
+        OllamaNpcNamesWorld() : WorldScript("OllamaNpcNamesWorld", { WORLDHOOK_ON_STARTUP, WORLDHOOK_ON_UPDATE }) { }
+
+        // the world thread, before the maps update: reading the grids here is safe
+        void OnUpdate(uint32 diff) override
+        {
+            g_tellTimer += diff;
+            if (g_tellTimer < TELL_EVERY_MS)
+                return;
+            g_tellTimer = 0;
+            for (auto const& [guid, p] : ObjectAccessor::GetPlayers())
+                if (p && p->IsInWorld() && OllamaIsRealPlayer(p))
+                    TellNearby(p);
+        }
 
         void OnStartup() override
         {
@@ -166,5 +229,6 @@ namespace
 
 void AddOllamaNpcNameScripts()
 {
+    new OllamaNpcNamesPlayer();
     new OllamaNpcNamesWorld();
 }
