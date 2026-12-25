@@ -175,13 +175,13 @@ namespace
 
     void TellNearby(Player* p)
     {
-        std::list<Creature*> near;
+        std::list<Creature*> around;
         GenericNearby check(p, TELL_RANGE);
-        Acore::CreatureListSearcher<GenericNearby> searcher(p, near, check);
+        Acore::CreatureListSearcher<GenericNearby> searcher(p, around, check);
         Cell::VisitObjects(p, searcher, TELL_RANGE);
         auto& told = g_told[p->GetGUID().GetCounter()];
         size_t sent = 0;
-        for (Creature* c : near)
+        for (Creature* c : around)
         {
             uint64_t raw = c->GetGUID().GetRawValue();
             if (told.count(raw) || !Standing_Met(p, Npc_Key(c)))

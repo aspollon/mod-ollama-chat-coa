@@ -133,6 +133,9 @@ weights in `OllamaChat.Topic.*` encode this deliberately.
   need no CMake change.
 - New tables go in `data/sql/characters/base/` and must be
   `CREATE TABLE IF NOT EXISTS`.
+- Never name anything `near` or `far`: Windows headers define both as empty
+  macros, so `std::list<Creature*> near;` breaks the Windows build. A Linux
+  syntax check catches it with `-Dnear= -Dfar=`.
 
 ## Checking your work without a full build
 
