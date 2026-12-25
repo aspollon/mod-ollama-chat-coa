@@ -217,6 +217,7 @@ namespace
                 ++g_kindSpawns[d.id];
             CoaChatBridge::NpcNamer() = [](Creature const* c) { return Npc_Name(c); };
             CoaChatBridge::NpcKeyer() = [](Creature const* c) { return Npc_Key(c); };
+            CoaChatBridge::NameKnower() = [](Player* p, std::string const& key) { return Standing_KnowsName(p, key); };
             CoaChatBridge::NpcMeeter() = [](Player* p, Creature const* c) {
                 if (!Npc_Generic(c))
                     return;
