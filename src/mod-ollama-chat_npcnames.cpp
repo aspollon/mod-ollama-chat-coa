@@ -99,6 +99,27 @@ std::string Npc_Key(Creature const* c)
     return Npc_Generic(c) ? "s" + std::to_string(c->GetSpawnId()) : "n" + std::to_string(c->GetEntry());
 }
 
+std::string Npc_ZoneOfEntry(uint32_t entry)
+{
+    // where a creature with a name of its own lives: the zone of its first spawn (looked up once per entry)
+    static std::unordered_map<uint32_t, uint32_t> firstSpawn, zoneOf;
+    if (firstSpawn.empty())
+        for (auto const& [spawnId, d] : sObjectMgr->GetAllCreatureData())
+            firstSpawn.emplace(d.id, spawnId);
+    auto z = zoneOf.find(entry);
+    if (z == zoneOf.end())
+    {
+        uint32_t zone = 0;
+        auto f = firstSpawn.find(entry);
+        if (f != firstSpawn.end())
+            if (CreatureData const* d = sObjectMgr->GetCreatureData(f->second))
+                zone = sMapMgr->GetZoneId(PHASEMASK_NORMAL, d->mapid, d->posX, d->posY, d->posZ);
+        z = zoneOf.emplace(entry, zone).first;
+    }
+    AreaTableEntry const* a = sAreaTableStore.LookupEntry(z->second);
+    return a ? a->area_name[0] : "";
+}
+
 std::string Npc_DescribeSpawn(uint32_t spawnId)
 {
     CreatureData const* d = sObjectMgr->GetCreatureData(spawnId);

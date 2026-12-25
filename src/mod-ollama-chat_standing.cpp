@@ -105,7 +105,7 @@ namespace
         if (partner[0] == 'n')
         {
             CreatureTemplate const* t = sObjectMgr->GetCreatureTemplate(id);
-            return std::string("\t") + (t ? t->SubName : "") + "\t";
+            return std::string("\t") + (t ? t->SubName : "") + "\t" + Npc_ZoneOfEntry(id);
         }
         if (partner[0] == 's')   // a townsperson with a name of their own: their kind as trade, and where they stand
         {

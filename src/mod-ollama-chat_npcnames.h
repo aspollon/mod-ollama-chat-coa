@@ -23,6 +23,8 @@ void Npc_Say(Creature* c, std::string const& text, class Player const* target);
 // tells the player's add-on the name of a townsperson they have met ("nm", guid, name, kind); nothing for others
 // a kind whose folk carry names of their own (their standing is kept per person, never for the kind)
 bool Npc_GenericKind(uint32_t entry);
+// the zone a creature with a name of its own lives in (its first spawn); "" when it has none
+std::string Npc_ZoneOfEntry(uint32_t entry);
 
 void Npc_SendName(Player* p, Creature const* c);
 // the add-on asks about the unit under the mouse: "nm" with its GUID in hex
