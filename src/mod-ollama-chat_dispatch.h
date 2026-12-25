@@ -120,6 +120,8 @@ void OllamaDispatch_Stop();
 
 // Background work for a worker thread (a summary, say); it may call QueryOllama. Dropped when the queue is busy.
 bool OllamaDispatch_SubmitJob(std::function<void()> job);
+// The same for work a player waits on (a quest, a townsperson's answer): queued ahead of the bots' chatter.
+bool OllamaDispatch_SubmitUrgentJob(std::function<void()> job);
 
 void OllamaChat_DispatchEmoteReaction(Player* bot, Player* player, uint32_t textEmote);
 

@@ -52,6 +52,7 @@ namespace
 
         // Background job payload.
         std::function<void()> job;
+        bool urgent = false;   // a player waits on it: queued ahead of the rest
     };
 
     struct Completion
@@ -1168,6 +1169,40 @@ namespace
         g_queue.push_back(std::move(task));
         return true;
     }
+}
+
+// A player waits on it (a quest being written, a townsperson's answer): ahead of the bots' chatter, which would
+// otherwise hold it back for minutes on a realm with hundreds of bots; when the queue is full, ambient chatter yields.
+bool OllamaDispatch_SubmitUrgentJob(std::function<void()> job)
+{
+    if (!job)
+        return false;
+    Task task;
+    task.type = TaskType::Job;
+    task.job  = std::move(job);
+    {
+        std::lock_guard<std::mutex> lock(g_queueMutex);
+        if (!g_running)
+            return false;
+        if (g_MaxQueueDepth > 0 && g_queue.size() >= g_MaxQueueDepth)
+        {
+            auto ambient = std::find_if(g_queue.rbegin(), g_queue.rend(), [](const Task& queued) {
+                return queued.type == TaskType::ChatReply && !queued.request.directAddress && !queued.request.voice;
+            });
+            if (ambient != g_queue.rend())
+            {
+                g_queue.erase(std::next(ambient).base());
+                ++g_droppedQueueFull;
+            }
+        }
+        // behind other urgent jobs already waiting at the front, so they keep their order
+        auto at = std::find_if(g_queue.begin(), g_queue.end(), [](const Task& queued) { return !queued.urgent; });
+        task.urgent = true;
+        g_queue.insert(at, std::move(task));
+    }
+    ++g_totalSubmitted;
+    g_queueCv.notify_one();
+    return true;
 }
 
 bool OllamaDispatch_SubmitJob(std::function<void()> job)

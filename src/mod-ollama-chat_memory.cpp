@@ -554,7 +554,7 @@ namespace
         t.last = GameTime::GetGameTime().count();
         Reply base{ p->GetGUID().GetCounter(), c->GetGUID(), said, first, false, "" };
         uint32 tokens = g_mc.talkTokens;
-        if (!OllamaDispatch_SubmitJob([prompt, base, tokens]()
+        if (!OllamaDispatch_SubmitUrgentJob([prompt, base, tokens]()
             {
                 OllamaApiResult r = QueryOllama(prompt, OllamaRequestKind::ChatReply, tokens);
                 Reply done = base;
