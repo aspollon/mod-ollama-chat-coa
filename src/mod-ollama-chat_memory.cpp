@@ -438,6 +438,31 @@ namespace
         }
     }
 
+    // the player asks for something to do ("any work?", "can I help?"): the model may answer with a task
+    bool AsksForWork(std::string const& said)
+    {
+        std::string l = Lower(said);
+        for (char const* w : { "work", "job", "task", "help you", "can i help", "need help", "anything i can", "what is it",
+                               "what do you need", "errand", "quest", "arbeit", "auftrag", "helfen" })
+            if (l.find(w) != std::string::npos)
+                return true;
+        return false;
+    }
+
+    // the talk so far already turned to something the speaker needs (they began to ask in words)
+    bool TalkAboutWork(Talk const& t)
+    {
+        for (auto it = t.lines.rbegin(); it != t.lines.rend() && it - t.lines.rbegin() < 4; ++it)
+        {
+            std::string l = Lower(*it);
+            for (char const* w : { "need someone", "need you", "need help", "retrieve", "fetch", "bring", "could you", "would you",
+                                   "reward", "favor", "favour" })
+                if (l.find(w) != std::string::npos)
+                    return true;
+        }
+        return false;
+    }
+
     std::string Persona(Player* p, Creature* c)
     {
         bool female = false;
@@ -506,9 +531,16 @@ namespace
                       "sentences, in the language they wrote in. Stay true to who you are; you may bring up what you heard of them "
                       "when it fits.";
         prompt += " Speak only your words: no name in front, no actions in asterisks, no quotation marks.";
-        if (g_mc.taskChance && urand(1, 100) <= g_mc.taskChance)
-            prompt += "\n\nIf it truly fits the talk, you may ask " + name + " for help with something you need. Then add one last "
-                      "line: TASK: <hunt, gather, deliver, scout or bounty> - <what you need, in a few words>. Most of the time, do not.";
+        // a request in words alone hands out nothing: help is asked only where a task can follow (a crate promised, no quest)
+        if (!CoaChatBridge::CanOfferTask(p))
+            prompt += "\n\nDo not ask " + name + " for help, offer them work or promise a reward now: they have their hands full."
+                      " If they ask for work, tell them to come back when they are free.";
+        else if (!first && (g_mc.taskChance && urand(1, 100) <= g_mc.taskChance || AsksForWork(said) || TalkAboutWork(t)))
+            prompt += "\n\nIf it truly fits the talk (they ask for work, or you need help), you may ask " + name + " for help with"
+                      " something you need. Then you must add one last line: TASK: <hunt, gather, deliver, scout or bounty> - <what"
+                      " you need, in a few words>. Without that line nothing is asked. Most of the time, do not.";
+        else
+            prompt += "\n\nDo not ask " + name + " for help or offer them work in this answer.";
         t.waiting = true;
         t.last = GameTime::GetGameTime().count();
         Reply base{ p->GetGUID().GetCounter(), c->GetGUID(), said, first, false, "" };
