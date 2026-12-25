@@ -761,6 +761,8 @@ namespace
     }
 }
 
+thread_local bool g_OllamaPreferFallback = false;
+
 OllamaApiResult QueryOllama(const std::string& prompt, OllamaRequestKind kind,
                             uint32_t maxTokens, const std::vector<int>* context, const std::string* jsonSchema)
 {
@@ -775,6 +777,20 @@ OllamaApiResult QueryOllama(const std::string& prompt, OllamaRequestKind kind,
     OllamaEndpointSettings cfg = OllamaConfig_Snapshot();
     if (maxTokens > 0)
         cfg.numPredict = maxTokens;   // a roleplay sheet is longer than a chat line
+    // a second try after the first model wrote garbage: the next model in the list first, the first one last
+    if (g_OllamaPreferFallback)
+    {
+        std::string const list = cfg.fallbackModel;
+        size_t const comma = list.find(',');
+        std::string first = list.substr(0, comma);
+        first.erase(0, first.find_first_not_of(" \t\""));
+        first.erase(first.find_last_not_of(" \t\"") + 1);
+        if (!first.empty() && first != cfg.model)
+        {
+            cfg.fallbackModel = (comma == std::string::npos ? std::string() : list.substr(comma + 1) + ",") + cfg.model;
+            cfg.model = first;
+        }
+    }
 
     // Background requests (roleplay sheets) are not speech; the chat system
     // prompt would only get in their way.

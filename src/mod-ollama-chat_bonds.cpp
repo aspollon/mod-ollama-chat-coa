@@ -123,4 +123,15 @@ void Bond_RegisterBridge()
             done(r.ok && !r.text.empty(), r.text);
         });
     };
+    CoaChatBridge::JsonGeneratorElsewhere() = [](std::string const& prompt, uint32_t maxTokens, std::string const& schema,
+                                                 std::function<void(bool, std::string const&)> done)
+    {
+        return OllamaDispatch_SubmitUrgentJob([prompt, maxTokens, schema, done = std::move(done)]()
+        {
+            g_OllamaPreferFallback = true;
+            OllamaApiResult r = QueryOllama(prompt, OllamaRequestKind::Background, maxTokens, nullptr, &schema);
+            g_OllamaPreferFallback = false;
+            done(r.ok && !r.text.empty(), r.text);
+        });
+    };
 }

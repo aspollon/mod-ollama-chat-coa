@@ -114,6 +114,9 @@ OllamaHttpHeaders OllamaBuildRequestHeaders(const OllamaEndpointSettings& cfg);
 // the new prompt, so the system prompt is omitted on those turns.
 //
 // Blocking. Call from a worker thread, never from the world thread.
+// Set on a worker thread around one QueryOllama call: that call asks the fallback model first.
+extern thread_local bool g_OllamaPreferFallback;
+
 OllamaApiResult QueryOllama(const std::string& prompt, OllamaRequestKind kind,
                             uint32_t maxTokens = 0,
                             const std::vector<int>* context = nullptr,
