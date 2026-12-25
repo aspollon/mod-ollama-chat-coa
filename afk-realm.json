@@ -223,7 +223,7 @@
       "name": "Surnames for the bots",
       "target": "mod-playerbots",
       "file": "patches/playerbots-bot-surnames.patch",
-      "why": "With AiPlayerbot.CoaBotSurname = 2 and no list of the realm's own, the random bots carry a surname of their people (Stonehammer for a Dwarf, Moonwhisper for a Night Elf) instead of one of mod-playerbots' neutral names."
+      "why": "With AiPlayerbot.CoaBotSurname = 2 and no list of the realm's own, the random bots carry a surname of their people (Stonehammer for a Dwarf, Icecaller for a Tuskarr) instead of one of mod-playerbots' neutral names; new bots of the CoA Custom peoples, humans and undead also get a first name of their people."
     }
   ],
   "client": {
