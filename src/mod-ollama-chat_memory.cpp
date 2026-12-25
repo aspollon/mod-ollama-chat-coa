@@ -803,6 +803,8 @@ void Memory_NoteExchange(Player* player, Player* bot, std::string const& said, s
     if (!player || !bot)
         return;
     Note(player, "b" + std::to_string(bot->GetGUID().GetCounter()), bot->GetName(), 0, bot, said, answer);
+    // met: on the acquaintances list at once, not only when the talk is summed up later
+    Standing_Add(player, "b" + std::to_string(bot->GetGUID().GetCounter()), bot->GetName(), 0);
 }
 
 std::string Memory_Section(Player* listener, Player* about, std::string const& said)

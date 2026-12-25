@@ -221,7 +221,7 @@ void Standing_SendList(Player* p)
     std::vector<std::pair<uint32, std::string>> rows;
     if (it != g_stBonds.end())
         for (auto const& [partner, b] : it->second)
-            if (!b.name.empty() && (b.known || b.score))
+            if (!b.name.empty() && (b.known || b.score || b.last))   // everyone met, also those who don't know the name yet
             {
                 bool online = partner[0] == 'b' &&
                     ObjectAccessor::FindConnectedPlayer(ObjectGuid::Create<HighGuid::Player>(uint32(std::strtoul(partner.c_str() + 1, nullptr, 10))));
