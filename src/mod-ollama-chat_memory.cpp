@@ -536,9 +536,18 @@ namespace
             prompt += "\n\nDo not ask " + name + " for help, offer them work or promise a reward now: they have their hands full."
                       " If they ask for work, tell them to come back when they are free.";
         else if (!first && (g_mc.taskChance && urand(1, 100) <= g_mc.taskChance || AsksForWork(said) || TalkAboutWork(t)))
-            prompt += "\n\nIf it truly fits the talk (they ask for work, or you need help), you may ask " + name + " for help with"
-                      " something you need. Then you must add one last line: TASK: <hunt, gather, deliver, scout or bounty> - <what"
-                      " you need, in a few words>. Without that line nothing is asked. Most of the time, do not.";
+        {
+            // only what can really be done here: a crate of reagents that does not exist cannot be fetched
+            std::string const can = CoaChatBridge::TaskOptions(p);
+            if (can.empty())
+                prompt += "\n\nDo not ask " + name + " for help or offer them work now: there is nothing here to send them to.";
+            else
+                prompt += "\n\nIf it truly fits the talk (they ask for work, or you need help), you may ask " + name + " for help,"
+                          " but only with one of these things, which are really around here (name it as written):\n" + can +
+                          "Never ask for anything else (no crates, letters, relics or places that are not in this list). Then you"
+                          " must add one last line: TASK: <hunt, gather, deliver or scout> - <the thing from the list, as written>."
+                          " Without that line nothing is asked. Most of the time, do not.";
+        }
         else
             prompt += "\n\nDo not ask " + name + " for help or offer them work in this answer.";
         t.waiting = true;
