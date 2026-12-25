@@ -63,6 +63,15 @@ namespace
 
 }
 
+bool Npc_GenericKind(uint32_t entry)
+{
+    CreatureTemplate const* t = sObjectMgr->GetCreatureTemplate(entry);
+    if (!t || t->rank == CREATURE_ELITE_WORLDBOSS || (t->type != CREATURE_TYPE_HUMANOID && t->type != CREATURE_TYPE_UNDEAD))
+        return false;
+    auto it = g_kindSpawns.find(entry);
+    return it != g_kindSpawns.end() && it->second >= 2;
+}
+
 bool Npc_Generic(Creature const* c)
 {
     if (!c || c->IsPet() || c->IsSummon() || !c->GetSpawnId())

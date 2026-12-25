@@ -752,6 +752,10 @@ namespace
             {
                 Store(p, npcEntry ? "n" + std::to_string(npcEntry) : "", nullptr, what, importance);
             };
+            CoaChatBridge::PartnerRecorder() = [](Player* p, std::string const& partner, std::string const& what, uint8_t importance)
+            {
+                Store(p, partner, nullptr, what, importance);
+            };
             CoaChatBridge::PartnerRecaller() = [](Player* p, std::string const& partner, std::string const& about, uint32_t maxFacts)
             {
                 return p ? RecallFor(p->GetGUID().GetCounter(), p, partner, about, maxFacts) : std::string();
