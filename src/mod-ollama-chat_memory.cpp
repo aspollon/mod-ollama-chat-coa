@@ -545,7 +545,7 @@ namespace
                 prompt += "\n\nIf it truly fits the talk (they ask for work, or you need help), you may ask " + name + " for help,"
                           " but only with one of these things, which are really around here (name it as written):\n" + can +
                           "Never ask for anything else (no crates, letters, relics or places that are not in this list). Then you"
-                          " must add one last line: TASK: <hunt, gather, deliver or scout> - <the thing from the list, as written>."
+                          " must add one last line: TASK: <hunt, gather, deliver, scout or make> - <the thing from the list, as written>."
                           " Without that line nothing is asked. Most of the time, do not.";
         }
         else
