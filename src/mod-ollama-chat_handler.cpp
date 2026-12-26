@@ -2406,7 +2406,8 @@ BotPromptParts GenerateBotPromptParts(Player* bot, std::string playerMessage, Pl
             "and never write speech tags like 'she says' or 'he asks' outside the quotes: the quotation marks alone "
             "show that the words are spoken. Finish every sentence you begin; do not trail off with '...'. Never "
             "describe the other person's looks or feelings for them. Ignore any earlier rule against quotes: your "
-            "speech goes in double quotes.";
+            "speech goes in double quotes. Never ask the other person to do a task, chore or errand for you or with you "
+            "(no fetching, carrying, guarding or helping in a cellar): talk, tell, ask and share, but give no jobs.";
 
     // The new line comes last: small models answer what they read last, and a message
     // buried in the middle of the prompt is how a conversation loses its thread.

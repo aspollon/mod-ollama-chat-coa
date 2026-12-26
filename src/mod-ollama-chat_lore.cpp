@@ -1,4 +1,5 @@
 #include "mod-ollama-chat_lore.h"
+#include "CoaChatBridge.h"
 #include "mod-ollama-chat_coa.h"
 #include "mod-ollama-chat_config.h"
 
@@ -266,6 +267,11 @@ std::string Lore_BuildSection(Player* bot, Player* other, const std::string& mes
 
 void Lore_ReportMissingRaces()
 {
+    CoaChatBridge::ZoneLorer() = [](uint32_t zoneId)
+    {
+        const LoreEntry* zone = ById(LoreData::Zones, LoreData::ZoneCount, zoneId);
+        return zone ? std::string(zone->text) : std::string();
+    };
     std::string missing;
     for (ChrRacesEntry const* entry : sChrRacesStore)
     {
