@@ -12,7 +12,8 @@ local L = de and {
   smart = "SmartGen", smartTip = "Die KI schreibt einen Vorschlag. Was du selbst eingetragen hast, bleibt. Noch einmal klicken: neuer Vorschlag.",
   proposal = "Der Vorschlag ist da. Ändere, was du willst, und speichere.",
   friends = "Bekannte", nobody = "Noch kennt dich niemand näher.", stranger = "kennt deinen Namen nicht", bot = "Bot", npc = "NPC",
-  bots = "Bots", npcs = "NPCs", offline = "Offline zeigen", search = "Suchen", online = "online", off = "offline", elsewhere = "Unterwegs",
+  bots = "Abenteurer", npcs = "Welt", offline = "Offline zeigen", search = "Suchen", online = "online", off = "offline", elsewhere = "Unterwegs",
+  tiers = { "Fremder", "Bekannt", "Geschätzt", "Held" }, fame = "Ruf", noFame = "Hier kennt dich noch niemand.",
   ranks = { hostile = "Feindselig", unfriendly = "Abweisend", wary = "Misstrauisch", neutral = "Neutral", friendly = "Freundlich",
             trusted = "Vertraut", ["close friend"] = "Eng befreundet" },
 } or {
@@ -25,7 +26,8 @@ local L = de and {
   smart = "SmartGen", smartTip = "The AI writes a draft. What you wrote yourself stays. Click again for a new draft.",
   proposal = "The draft is here. Change what you like and save.",
   friends = "Acquaintances", nobody = "Nobody knows you well yet.", stranger = "does not know your name", bot = "Bot", npc = "NPC",
-  bots = "Bots", npcs = "NPCs", offline = "Show offline", search = "Search", online = "online", off = "offline", elsewhere = "Elsewhere",
+  bots = "Adventurers", npcs = "World", offline = "Show offline", search = "Search", online = "online", off = "offline", elsewhere = "Elsewhere",
+  tiers = { "Stranger", "Known", "Respected", "Hero" }, fame = "Renown", noFame = "Nobody here knows you yet.",
   ranks = { hostile = "Hostile", unfriendly = "Unfriendly", wary = "Wary", neutral = "Neutral", friendly = "Friendly",
             trusted = "Trusted", ["close friend"] = "Close friend" },
 }
@@ -241,7 +243,7 @@ function AFKRP_TakeSheet(sheet, smart, context)
 end
 
 -- ---------------------------------------------------------------- acquaintances: who knows you, and how they feel
-local bonds, bondRows = {}, {}
+local bonds, bondRows, renown, landRows = {}, {}, {}, {}
 local tab, filter = "b", ""
 local fr = CreateFrame("Frame", "AFKRP_Friends", UIParent)
 size(fr, 380, 480); fr:SetPoint("CENTER", 180, 40); fr:SetFrameStrata("DIALOG"); fr:Hide()
@@ -256,7 +258,7 @@ local frChild = CreateFrame("Frame", nil, frScroll); size(frChild, 310, 10); frS
 local frEmpty = frChild:CreateFontString(nil, "OVERLAY", "GameFontDisable"); frEmpty:SetPoint("TOPLEFT", 4, -4); frEmpty:SetText(L.nobody)
 local showBonds
 
--- two tabs (bots, townsfolk), a search box, and for bots whether to list those who are away
+-- two tabs (adventurers, the world: each land's renown with its townsfolk below), a search box, and for bots whether to list those who are away
 local tabs = {}
 local function tabButton(key, label, x)
   local b = CreateFrame("Button", nil, fr, "UIPanelButtonTemplate")
@@ -301,6 +303,38 @@ local function bondRow(i)
   return r
 end
 
+local function landRow(i)
+  if landRows[i] then return landRows[i] end
+  local r = CreateFrame("Frame", nil, frChild); size(r, 310, 40)
+  r.name = r:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); r.name:SetPoint("TOPLEFT", 2, -2); r.name:SetJustifyH("LEFT")
+  r.note = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); r.note:SetPoint("TOPRIGHT", -4, -6)
+  r.bar = CreateFrame("StatusBar", nil, r); size(r.bar, 304, 12); r.bar:SetPoint("TOPLEFT", 2, -22)
+  r.bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar"); r.bar:SetStatusBarColor(0.85, 0.65, 0.15)
+  local bg = r.bar:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetTexture(0, 0, 0, 0.5)
+  r.word = r.bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); r.word:SetPoint("CENTER")
+  landRows[i] = r
+  return r
+end
+
+-- the journey's steps of renown: stranger, known (60), respected (200), hero (450)
+local STEPS = { 0, 60, 200, 450 }
+local function fillLand(r, zone, pts)
+  r.name:SetText(zone ~= "" and zone or L.elsewhere)
+  if not pts then
+    r.note:SetText(""); r.bar:Hide(); return
+  end
+  local t = 1
+  for i = 2, 4 do if pts >= STEPS[i] then t = i end end
+  r.note:SetText("|cffd0a060" .. L.tiers[t] .. "|r")
+  r.bar:Show()
+  if t == 4 then
+    r.bar:SetMinMaxValues(0, 1); r.bar:SetValue(1); r.word:SetText(L.fame .. " " .. pts)
+  else
+    r.bar:SetMinMaxValues(STEPS[t], STEPS[t + 1]); r.bar:SetValue(pts)
+    r.word:SetText(L.fame .. " " .. pts .. " / " .. STEPS[t + 1] .. "  (" .. L.tiers[t + 1] .. ")")
+  end
+end
+
 local function matches(b)
   if filter == "" then return true end
   for _, v in ipairs({ b.name, b.cls, b.race, b.side }) do
@@ -309,48 +343,75 @@ local function matches(b)
   return false
 end
 
+local function fillBond(r, b)
+  r.bond = b
+  if b.kind == "b" then
+    r.name:SetText((b.online and b.name or "|cff808080" .. b.name .. "|r") .. "  " ..
+                   (b.online and "|cff40ff40" .. L.online .. "|r" or "|cff808080" .. L.off .. "|r"))
+    local side = b.side == "Alliance" and "|cff4a8cff" .. FACTION_ALLIANCE .. "|r" or b.side == "Horde" and "|cffe03030" .. FACTION_HORDE .. "|r" or ""
+    local who = strtrim((b.race or "") .. " " .. (b.cls or ""))
+    r.who:SetText(who .. ((who ~= "" and side ~= "") and " - " or "") .. side)
+  else
+    r.name:SetText(b.name)
+    r.who:SetText(b.cls ~= "" and b.cls ~= b.name and "<" .. b.cls .. ">" or "")
+  end
+  r.note:SetText(b.known and "" or L.stranger)
+  r.bar:SetValue(b.score); r.bar:SetStatusBarColor(barColor(b.score))
+  r.word:SetText((L.ranks[b.rank] or b.rank) .. " (" .. b.score .. ")")
+  r:Show()
+end
+
 showBonds = function()
   for k, b in pairs(tabs) do if k == tab then b:LockHighlight() else b:UnlockHighlight() end end
   if tab == "b" then offBox:Show() else offBox:Hide() end
   offBox:SetChecked(AFKRoleplayDB.showOffline)
-  local list = {}
-  for _, b in ipairs(bonds) do
-    local isBot = b.kind == "b"
-    if (tab == "b") == isBot and matches(b) and (not isBot or b.online or AFKRoleplayDB.showOffline) then list[#list + 1] = b end
-  end
-  if tab == "b" then   -- online first, then by name
-    table.sort(list, function(a, c) if a.online ~= c.online then return a.online end return a.name < c.name end)
-  else   -- townsfolk grouped by where they live
-    table.sort(list, function(a, c) local za, zc = a.zone or "", c.zone or ""; if za ~= zc then return za < zc end return a.name < c.name end)
-  end
   for _, r in ipairs(bondRows) do r:Hide() end
-  if #list == 0 then frEmpty:Show() else frEmpty:Hide() end
-  local y, zone = 0, nil
-  for i, b in ipairs(list) do
-    local r = bondRow(i)
-    r.bond = b
-    if tab == "n" and b.zone ~= zone then   -- a zone heading above the first of each zone
-      zone = b.zone
-      r.head = r.head or r:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-      r.head:SetPoint("BOTTOMLEFT", r, "TOPLEFT", 2, 2); r.head:SetText("|cffd0a060" .. (zone ~= "" and zone or L.elsewhere) .. "|r"); r.head:Show()
-      y = y + 16
-    elseif r.head then r.head:Hide() end
-    r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -y); y = y + 56
-    if b.kind == "b" then
-      r.name:SetText((b.online and b.name or "|cff808080" .. b.name .. "|r") .. "  " ..
-                     (b.online and "|cff40ff40" .. L.online .. "|r" or "|cff808080" .. L.off .. "|r"))
-      local side = b.side == "Alliance" and "|cff4a8cff" .. FACTION_ALLIANCE .. "|r" or b.side == "Horde" and "|cffe03030" .. FACTION_HORDE .. "|r" or ""
-      local who = strtrim((b.race or "") .. " " .. (b.cls or ""))
-      r.who:SetText(who .. ((who ~= "" and side ~= "") and " - " or "") .. side)
-    else
-      r.name:SetText(b.name)
-      r.who:SetText(b.cls ~= "" and b.cls ~= b.name and "<" .. b.cls .. ">" or "")
+  for _, r in ipairs(landRows) do r:Hide() end
+  local y, n = 0, 0
+  if tab == "b" then
+    local list = {}
+    for _, b in ipairs(bonds) do
+      if b.kind == "b" and matches(b) and (b.online or AFKRoleplayDB.showOffline) then list[#list + 1] = b end
     end
-    r.note:SetText(b.known and "" or L.stranger)
-    r.bar:SetValue(b.score); r.bar:SetStatusBarColor(barColor(b.score))
-    r.word:SetText((L.ranks[b.rank] or b.rank) .. " (" .. b.score .. ")")
-    r:Show()
+    table.sort(list, function(a, c) if a.online ~= c.online then return a.online end return a.name < c.name end)
+    for i, b in ipairs(list) do
+      local r = bondRow(i); r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -y); y = y + 56; fillBond(r, b)
+    end
+    n = #list
+  else
+    -- every land with renown or townsfolk; a land whose name matches the search shows all of its people
+    local people, lands = {}, {}
+    for zone in pairs(renown) do people[zone] = {} end
+    for _, b in ipairs(bonds) do
+      if b.kind ~= "b" then local z = b.zone or ""; people[z] = people[z] or {}; table.insert(people[z], b) end
+    end
+    for zone, list in pairs(people) do
+      local whole = filter == "" or zone:lower():find(filter, 1, true)
+      local shown = {}
+      for _, b in ipairs(list) do if whole or matches(b) then shown[#shown + 1] = b end end
+      if whole or #shown > 0 then
+        table.sort(shown, function(a, c) return a.name < c.name end)
+        lands[#lands + 1] = { zone = zone, pts = renown[zone], list = shown }
+      end
+    end
+    table.sort(lands, function(a, c)   -- the best-known lands first, the unplaced last
+      if (a.zone == "") ~= (c.zone == "") then return c.zone == "" end
+      if (a.pts or 0) ~= (c.pts or 0) then return (a.pts or 0) > (c.pts or 0) end
+      return a.zone < c.zone
+    end)
+    local bi = 0
+    for li, land in ipairs(lands) do
+      local h = landRow(li); h:ClearAllPoints(); h:SetPoint("TOPLEFT", 0, -y); y = y + 42
+      fillLand(h, land.zone, land.pts); h:Show()
+      for _, b in ipairs(land.list) do
+        bi = bi + 1
+        local r = bondRow(bi); r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -y); y = y + 56; fillBond(r, b)
+      end
+      y = y + 8
+    end
+    n = #lands
   end
+  if n == 0 then frEmpty:Show() else frEmpty:Hide() end
   frChild:SetHeight(math.max(10, y))
 end
 
@@ -450,7 +511,10 @@ local function onMessage(msg)
     if state == "done" or state == "bot" then titles[name] = sheets[name].f.TI or "" end
     if name == viewName then refresh() end
   elseif cmd == "bl" then
-    wipe(bonds)
+    wipe(bonds); wipe(renown)
+  elseif cmd == "rn" then
+    local zone, pts = strsplit("\t", rest, 2)
+    if zone and zone ~= "" then renown[zone] = tonumber(pts) or 0 end
   elseif cmd == "b" then
     local kind, name, score, rank, known, race, cls, side, online = strsplit("\t", rest, 9)
     -- townsfolk send their kind where a bot has its class, and their zone where a bot has its side

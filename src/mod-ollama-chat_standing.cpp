@@ -234,6 +234,15 @@ void Standing_SendList(Player* p)
     if (rows.size() > 300)
         rows.resize(300);
     StSend(p, "bl\t");   // the list starts over
+    std::string lands = CoaChatBridge::RenownList(p);
+    for (size_t at = 0, nl; at < lands.size(); at = nl + 1)
+    {
+        nl = lands.find('\n', at);
+        if (nl == std::string::npos)
+            nl = lands.size();
+        if (nl > at)
+            StSend(p, "rn\t" + lands.substr(at, nl - at));
+    }
     for (auto const& r : rows)
         StSend(p, "b\t" + r.second);
     StSend(p, "be\t");
