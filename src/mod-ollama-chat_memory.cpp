@@ -516,6 +516,9 @@ namespace
         std::string const sheet = Rp_AboutPlayer(p, Npc_Key(c));
         if (!sheet.empty())
             prompt += "\n" + sheet;
+        std::string const renown = CoaChatBridge::RenownLine(p);   // how this land knows them: a stranger or its hero
+        if (!renown.empty())
+            prompt += "\n" + renown + " Treat them accordingly.";
         if (!t.lines.empty())
         {
             prompt += "\nYour talk so far:\n";
