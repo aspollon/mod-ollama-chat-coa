@@ -20,6 +20,8 @@
 #include <algorithm>
 #include <cctype>
 #include <map>
+#include <set>
+#include <vector>
 #include <string>
 #include <unordered_map>
 
@@ -215,6 +217,39 @@ std::string Standing_PromptLine(Player* p, std::string const& partner)
     return out;
 }
 
+// the continent a land lies on, by its name, for the World tab's grouping (cached; names are English, as the list's)
+static std::string StContinent(std::string const& zone)
+{
+    static std::unordered_map<std::string, std::string> cache;
+    if (auto c = cache.find(zone); c != cache.end())
+        return c->second;
+    AreaTableEntry const* found = nullptr;
+    for (uint32 i = 0; i < sAreaTableStore.GetNumRows() && !found; ++i)
+        if (AreaTableEntry const* a = sAreaTableStore.LookupEntry(i); a && zone == a->area_name[0])
+            found = a;
+    std::string out;
+    if (found)
+    {
+        AreaTableEntry const* top = found->zone ? sAreaTableStore.LookupEntry(found->zone) : found;
+        uint32 const id = top ? top->ID : found->ID;
+        switch (found->mapid)
+        {
+            case 0: out = "Eastern Kingdoms"; break;
+            case 1: out = "Kalimdor"; break;
+            case 571: out = "Northrend"; break;
+            case 530:   // the blood elf and draenei lands lie on the Outland map
+                out = (id == 3430 || id == 3433 || id == 3487 || id == 4080) ? "Eastern Kingdoms"
+                    : (id == 3524 || id == 3525 || id == 3557) ? "Kalimdor" : "Outland";
+                break;
+            default:
+                if (MapEntry const* m = sMapStore.LookupEntry(found->mapid))
+                    out = m->name[0];
+        }
+    }
+    cache[zone] = out;
+    return out;
+}
+
 void Standing_SendList(Player* p)
 {
     auto it = g_stBonds.find(p->GetGUID().GetCounter());
@@ -243,8 +278,37 @@ void Standing_SendList(Player* p)
         if (nl > at)
             StSend(p, "rn\t" + lands.substr(at, nl - at));
     }
+    std::set<std::string> zones;   // every land in the list: its continent, so the add-on can fold them
+    for (size_t at = 0, nl; at < lands.size(); at = nl + 1)
+    {
+        nl = lands.find('\n', at);
+        if (nl == std::string::npos)
+            nl = lands.size();
+        if (nl > at)
+            zones.insert(lands.substr(at, lands.find('\t', at) - at));
+    }
     for (auto const& r : rows)
+    {
         StSend(p, "b\t" + r.second);
+        if (r.second[0] != 'b')   // townsfolk: the 8th field is their land
+        {
+            std::vector<std::string> f;
+            for (size_t at = 0;;)
+            {
+                size_t tab = r.second.find('\t', at);
+                f.push_back(r.second.substr(at, tab == std::string::npos ? std::string::npos : tab - at));
+                if (tab == std::string::npos)
+                    break;
+                at = tab + 1;
+            }
+            if (f.size() > 7)
+                zones.insert(f[7]);
+        }
+    }
+    for (std::string const& z : zones)
+        if (!z.empty())
+            if (std::string c = StContinent(z); !c.empty())
+                StSend(p, "cz\t" + z + "\t" + c);
     StSend(p, "be\t");
 }
 

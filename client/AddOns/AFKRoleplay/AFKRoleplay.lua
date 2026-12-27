@@ -243,7 +243,7 @@ function AFKRP_TakeSheet(sheet, smart, context)
 end
 
 -- ---------------------------------------------------------------- acquaintances: who knows you, and how they feel
-local bonds, bondRows, renown, landRows = {}, {}, {}, {}
+local bonds, bondRows, renown, landRows, contRows, continent = {}, {}, {}, {}, {}, {}
 local tab, filter = "b", ""
 local fr = CreateFrame("Frame", "AFKRP_Friends", UIParent)
 size(fr, 380, 480); fr:SetPoint("CENTER", 180, 40); fr:SetFrameStrata("DIALOG"); fr:Hide()
@@ -303,9 +303,37 @@ local function bondRow(i)
   return r
 end
 
+-- folded lands and continents (World tab), kept per character; lands start folded, continents open
+local function folded(key, default)
+  local f = AFKRoleplayDB.fold and AFKRoleplayDB.fold[key]
+  if f == nil then return default end
+  return f
+end
+local function toggleFold(key, default)
+  AFKRoleplayDB.fold = AFKRoleplayDB.fold or {}
+  AFKRoleplayDB.fold[key] = not folded(key, default)
+  showBonds()
+end
+local CONTINENTS_DE = { ["Eastern Kingdoms"] = "Östliche Königreiche", Kalimdor = "Kalimdor", Outland = "Scherbenwelt",
+                        Northrend = "Nordend" }
+
+local function contRow(i)
+  if contRows[i] then return contRows[i] end
+  local r = CreateFrame("Button", nil, frChild); size(r, 310, 24)
+  r:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+  local bg = r:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetTexture(0.25, 0.18, 0.05, 0.6)
+  r.name = r:CreateFontString(nil, "OVERLAY", "GameFontNormal"); r.name:SetPoint("LEFT", 6, 0); r.name:SetJustifyH("LEFT")
+  r.note = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); r.note:SetPoint("RIGHT", -6, 0)
+  r:SetScript("OnClick", function(self) toggleFold("c:" .. self.key, false) end)
+  contRows[i] = r
+  return r
+end
+
 local function landRow(i)
   if landRows[i] then return landRows[i] end
-  local r = CreateFrame("Frame", nil, frChild); size(r, 310, 40)
+  local r = CreateFrame("Button", nil, frChild); size(r, 310, 40)
+  r:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+  r:SetScript("OnClick", function(self) toggleFold("l:" .. self.key, true) end)
   r.name = r:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); r.name:SetPoint("TOPLEFT", 2, -2); r.name:SetJustifyH("LEFT")
   r.note = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); r.note:SetPoint("TOPRIGHT", -4, -6)
   r.bar = CreateFrame("StatusBar", nil, r); size(r.bar, 304, 12); r.bar:SetPoint("TOPLEFT", 2, -22)
@@ -367,6 +395,7 @@ showBonds = function()
   offBox:SetChecked(AFKRoleplayDB.showOffline)
   for _, r in ipairs(bondRows) do r:Hide() end
   for _, r in ipairs(landRows) do r:Hide() end
+  for _, r in ipairs(contRows) do r:Hide() end
   local y, n = 0, 0
   if tab == "b" then
     local list = {}
@@ -399,15 +428,42 @@ showBonds = function()
       if (a.pts or 0) ~= (c.pts or 0) then return (a.pts or 0) > (c.pts or 0) end
       return a.zone < c.zone
     end)
-    local bi = 0
-    for li, land in ipairs(lands) do
-      local h = landRow(li); h:ClearAllPoints(); h:SetPoint("TOPLEFT", 0, -y); y = y + 42
-      fillLand(h, land.zone, land.pts); h:Show()
-      for _, b in ipairs(land.list) do
-        bi = bi + 1
-        local r = bondRow(bi); r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -y); y = y + 56; fillBond(r, b)
+    -- by continent (as the realm names it), each folding open; a search opens everything it found
+    local conts, order = {}, {}
+    for _, land in ipairs(lands) do
+      local c = continent[land.zone] or ""
+      if not conts[c] then conts[c] = {}; order[#order + 1] = c end
+      table.insert(conts[c], land)
+    end
+    table.sort(order, function(a, c) if (a == "") ~= (c == "") then return c == "" end return a < c end)
+    local searching = filter ~= ""
+    local bi, li = 0, 0
+    for ci, c in ipairs(order) do
+      local closedC = not searching and folded("c:" .. c, false)
+      local ch = contRow(ci); ch.key = c; ch:ClearAllPoints(); ch:SetPoint("TOPLEFT", 0, -y); y = y + 26
+      local label = c ~= "" and (de and CONTINENTS_DE[c] or c) or L.elsewhere
+      ch.name:SetText((closedC and "|cffffd100[+]|r " or "|cffffd100[-]|r ") .. label)
+      ch.note:SetText(#conts[c] .. (de and " Orte" or (#conts[c] == 1 and " land" or " lands")))
+      ch:Show()
+      if not closedC then
+        for _, land in ipairs(conts[c]) do
+          li = li + 1
+          local closedL = not searching and folded("l:" .. land.zone, true)
+          local h = landRow(li); h.key = land.zone; h:ClearAllPoints(); h:SetPoint("TOPLEFT", 8, -y); y = y + 42
+          fillLand(h, land.zone, land.pts)
+          h.name:SetText((closedL and "|cffffd100[+]|r " or "|cffffd100[-]|r ") .. h.name:GetText() ..
+                         (#land.list > 0 and ("  |cffaaaaaa(" .. #land.list .. ")|r") or ""))
+          h:Show()
+          if not closedL then
+            for _, b in ipairs(land.list) do
+              bi = bi + 1
+              local r = bondRow(bi); r:ClearAllPoints(); r:SetPoint("TOPLEFT", 8, -y); y = y + 56; fillBond(r, b)
+            end
+          end
+          y = y + 4
+        end
       end
-      y = y + 8
+      y = y + 4
     end
     n = #lands
   end
@@ -512,6 +568,9 @@ local function onMessage(msg)
     if name == viewName then refresh() end
   elseif cmd == "bl" then
     wipe(bonds); wipe(renown)
+  elseif cmd == "cz" then
+    local zone, cont = strsplit("\t", rest, 2)
+    if zone and cont then continent[zone] = cont end
   elseif cmd == "rn" then
     local zone, pts = strsplit("\t", rest, 2)
     if zone and zone ~= "" then renown[zone] = tonumber(pts) or 0 end
