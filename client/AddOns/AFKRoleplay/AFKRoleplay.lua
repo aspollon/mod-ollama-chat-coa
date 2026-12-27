@@ -430,8 +430,12 @@ showBonds = function()
     end)
     -- by continent (as the realm names it), each folding open; a search opens everything it found
     local conts, order = {}, {}
+    local mapZones = {}   -- the client's own map zones, for a land the realm has not placed (older realms)
+    local cn = { GetMapContinents() }
+    local EN = { "Kalimdor", "Eastern Kingdoms", "Outland", "Northrend" }
+    for i = 1, #cn do for _, z in ipairs({ GetMapZones(i) }) do mapZones[z] = EN[i] or cn[i] end end
     for _, land in ipairs(lands) do
-      local c = continent[land.zone] or ""
+      local c = continent[land.zone] or mapZones[land.zone] or ""
       if not conts[c] then conts[c] = {}; order[#order + 1] = c end
       table.insert(conts[c], land)
     end
