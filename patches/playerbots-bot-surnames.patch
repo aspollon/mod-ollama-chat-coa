@@ -19,9 +19,7 @@ diff --git a/src/Ai/Class/Coa/CoaBotNames.cpp b/src/Ai/Class/Coa/CoaBotNames.cpp
 index 562f2503..9909be4d 100644
 --- a/src/Ai/Class/Coa/CoaBotNames.cpp
 +++ b/src/Ai/Class/Coa/CoaBotNames.cpp
-@@ -10,6 +10,9 @@
- #include "ArenaTeam.h"
- #include "ArenaTeamMgr.h"
+@@ -12,4 +12,7 @@
  #include "CharacterCache.h"
 +#include "CoaPeopleNames.h"
 +#include "Config.h"
@@ -81,8 +79,7 @@ index 562f2503..9909be4d 100644
  std::string CoaBotName(std::string const& firstName)
  {
      // Mode 2 needs the bot's guid, which a new character has not yet: ApplyCoaBotSurnames, run right after the
-@@ -54,12 +98,23 @@ void ApplyCoaBotSurnames()
-         return;
+@@ -55,6 +99,9 @@ void ApplyCoaBotSurnames()
  
      std::vector<CoaNameRow> rows;
 -    if (QueryResult result = CharacterDatabase.Query("SELECT guid, account, name FROM characters"))
@@ -93,10 +90,8 @@ index 562f2503..9909be4d 100644
          do
          {
              Field* fields = result->Fetch();
--            rows.push_back({ fields[0].Get<uint32>(), fields[2].Get<std::string>(),
--                             accounts.count(fields[1].Get<uint32>()) != 0 });
-+            CoaNameRow row{ fields[0].Get<uint32>(), fields[2].Get<std::string>(),
-+                            accounts.count(fields[1].Get<uint32>()) != 0 };
+@@ -63,3 +110,11 @@ void ApplyCoaBotSurnames()
++            CoaNameRow& row = rows.back();
 +            if (peoples && row.randomBot)
 +            {
 +                // murlocs, gnolls, the mogu ...: the first name alone
@@ -104,7 +99,6 @@ index 562f2503..9909be4d 100644
 +                if (!row.bare)
 +                    row.family = SurnameFor(CoaBotFirstName(row.name), fields[3].Get<uint8>());
 +            }
-+            rows.push_back(row);
          } while (result->NextRow());
  
      // Mode 2 gives names nobody chose: the realm checks them as it checks a player's (reserved, profanity...).
