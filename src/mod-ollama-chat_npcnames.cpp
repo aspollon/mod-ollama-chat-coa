@@ -1,3 +1,4 @@
+#include "mod-ollama-chat_modelpeople.h"
 #include "mod-ollama-chat_npcnames.h"
 #include "CoaPeopleNames.h"
 #include "mod-ollama-chat_standing.h"
@@ -41,6 +42,8 @@ namespace
                 if (ChrRacesEntry const* race = sChrRacesStore.LookupEntry(ex->DisplayRaceID))
                     if (race->name[0] && *race->name[0])
                         return CoaPeopleNames::ForRace(race->name[0]);
+        if (ChrRacesEntry const* race = PeopleOfPlayerModel(c->GetDisplayId(), female); race && race->name[0] && *race->name[0])
+            return CoaPeopleNames::ForRace(race->name[0]);
         if (CoaPeopleNames::People const* p = CoaPeopleNames::Find(c->GetName(), true, true))
             return *p;
         return CoaPeopleNames::ForRace("human");

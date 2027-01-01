@@ -14,6 +14,7 @@
  * World thread for everything that touches a Player, Creature or Map; the workers only run QueryOllama.
  */
 
+#include "mod-ollama-chat_modelpeople.h"
 #include "mod-ollama-chat_npcnames.h"
 #include "mod-ollama-chat_memory.h"
 #include "mod-ollama-chat_standing.h"
@@ -349,6 +350,8 @@ namespace
             if (CreatureDisplayInfoExtraEntry const* x = sCreatureDisplayInfoExtraStore.LookupEntry(d->ExtendedDisplayInfoID))
                 if (ChrRacesEntry const* r = sChrRacesStore.LookupEntry(x->DisplayRaceID))
                     return r->name[0];
+        if (ChrRacesEntry const* r = PeopleOfPlayerModel(display, female))
+            return r->name[0];
         return "";
     }
 
